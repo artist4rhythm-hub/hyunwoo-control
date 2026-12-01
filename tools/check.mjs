@@ -1,5 +1,6 @@
 /* =========================================================
-   관제탑 주간 자동 점검  tools/check.mjs  v1  (2026-12-01)
+   관제탑 주간 자동 점검  tools/check.mjs  v2  (2026-12-01)
+   - v2: 다크 모드 대비를 화면에 보이는 글자 여러 곳에서 재어 가운데 값으로(로딩 화면 뒤 숨은 글자 때문에 잘못 나오던 것)
    - v1: 처음 만듦. GitHub Actions가 매주 월요일 아침에 실행
      · 관제탑에 등록된 주소 + GitHub Pages 저장소를 모두 열어 봄
      · 열림(걸린 시간), 휴대폰 크기에서 옆으로 넘치는지, 다크 모드 글자 대비,
@@ -45,17 +46,26 @@ function lum(c) {
 }
 const ratio = (a, b) => { const x = lum(a), y = lum(b); if (x == null || y == null) return null; return Math.round(((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)) * 10) / 10; };
 
-/* 본문 글자색과 실제 바탕색(투명이면 위로 올라가며 찾기) */
+/* 화면에 실제로 보이는 글자들의 글자색·바탕색 (v2: 숨은 글자·그림 바탕은 빼고 여러 곳을 재서 가운데 값) */
 const colorsInPage = () => {
-  const pick = () => {
-    const el = [...document.querySelectorAll("p,span,div,li,td,label,h1,h2,h3,button")]
-      .find(e => e.offsetParent && e.textContent.trim().length > 3 && getComputedStyle(e).visibility !== "hidden") || document.body;
-    let bgEl = el, bg = "rgba(0, 0, 0, 0)";
-    while (bgEl) { bg = getComputedStyle(bgEl).backgroundColor; if (!/rgba\(.*, 0\)$/.test(bg) && bg !== "transparent") break; bgEl = bgEl.parentElement; }
-    if (!bgEl) bg = "rgb(255, 255, 255)";
-    return { fg: getComputedStyle(el).color, bg };
+  const vis = el => { for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === "none" || s.visibility === "hidden" || +s.opacity < 0.1) return false; } return true; };
+  const bgOf = el => {
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.backgroundImage && s.backgroundImage !== "none") return null;   // 그림·그라데이션 바탕은 잴 수 없음
+      if (s.backgroundColor && s.backgroundColor !== "transparent" && !/rgba\(.*,\s*0\)$/.test(s.backgroundColor)) return s.backgroundColor;
+    }
+    return "rgb(255, 255, 255)";
   };
-  return pick();
+  const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (w.nextNode() && out.length < 40) {
+    const el = w.currentNode.parentElement;
+    if (!el || w.currentNode.textContent.trim().length < 2) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > innerHeight || !vis(el)) continue;
+    const bg = bgOf(el); if (bg) out.push({ fg: getComputedStyle(el).color, bg });
+  }
+  return out;
 };
 
 async function checkOne(browser, s) {
@@ -93,7 +103,10 @@ async function checkOne(browser, s) {
       await p.goto(s.url, { waitUntil: "load", timeout: 30000 });
       await p.waitForTimeout(2500);
       if (scheme === "light") out.mobileOverflow = await p.evaluate(() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth));
-      else { const col = await p.evaluate(colorsInPage); out.darkContrast = ratio(col.fg, col.bg); }
+      else {
+        const rs = (await p.evaluate(colorsInPage)).map(c => ratio(c.fg, c.bg)).filter(x => x != null).sort((a, b) => a - b);
+        out.darkContrast = rs.length ? rs[Math.floor(rs.length / 2)] : null;
+      }
       const file = `checks/shots/${slug}-${scheme}.jpg`;
       await p.screenshot({ path: file, type: "jpeg", quality: 45 });
       out.shots[scheme] = file;
