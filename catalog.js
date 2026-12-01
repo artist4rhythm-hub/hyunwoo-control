@@ -1,5 +1,7 @@
 /* =========================================================
-   관제탑 앱 이름표  catalog.js  v1  (2026-12-01)
+   관제탑 앱 이름표  catalog.js  v2  (2026-12-02)
+   - v2: 앱마다 실제 화면(페이지) 목록 PAGES · 아이콘 그림 ICONS 추가 (각 저장소를 직접 읽어서 만듦),
+         묶음 탭에 쓰는 짧은 이름 GROUP_SHORT, 그루터기 사회적협동조합 사이트(grutergi-coop) 추가
    - v1: 처음 만듦 (관제탑 v4)
      · 저장소 이름 → 한글 이름·묶음·기본 아이콘
      · GitHub 밖에 올린 사이트(자동으로 못 찾는 것) 목록
@@ -8,9 +10,11 @@
    - 새 앱은 여기 적지 않아도 돼요. 관제탑이 사이트에서 이름·아이콘을 읽어 와요.
      묶음까지 정해 두고 싶을 때만 한 줄 보태고 CATALOG_VER 숫자를 올리세요.
    ========================================================= */
-export const CATALOG_VER = 1;
+export const CATALOG_VER = 2;
 
 export const GROUPS = ["학교", "신앙·교회", "리듬 하우스·음악", "생활·가족", "사업·서비스", "기타"];
+/* 묶음 탭에 보일 짧은 이름 (탭 크기를 똑같이 맞추려고 5글자 안쪽으로) */
+export const GROUP_SHORT = { "리듬 하우스·음악": "음악", "사업·서비스": "사업" };
 
 export const CATALOG = {
   "gyosa-seongyosa":    { name: "교사 선교사", group: "학교", icon: "groups" },
@@ -50,4 +54,50 @@ export const EXTERNAL_SITES = [
     ] },
   { name: "Re:Leaf 방문 바디 컨디셔닝", url: "https://releaf-care.pages.dev/", group: "사업·서비스", icon: "star",
     hosting: "cloudflare", repo: "releaf-care", memo: "Cloudflare Pages. 주소를 저장소 이름으로 찾아낸 것이라, 맞는지 한 번 확인해 주세요.", links: [] },
+  { name: "그루터기 사회적협동조합(가칭)", url: "https://grutergi-coop.github.io/", group: "학교", icon: "groups",
+    hosting: "github", repo: "grutergi-coop.github.io", memo: "다른 GitHub 계정(grutergi-coop)의 사이트. 공고·조합원·관리자 화면이 있어요.", links: [] },
 ];
+
+/* 앱 안의 화면 — 저장소의 .html 파일을 읽어 만든 목록 [파일, 화면 이름]
+   (공유 링크처럼 주소 뒤에 번호가 붙어야 열리는 화면, 시험용 화면은 뺌) */
+export const PAGES = {
+  "bellkeeper": [["app.html", "관리자"], ["play.html", "재생기"]],
+  "cuepad": [["admin.html", "관리자"]],
+  "daniel-parents": [["board.html", "학부모 게시판"], ["club-enroll.html", "방과후 동아리 · 조이클래스"], ["club.html", "동아리 개설 신청 · 강사 포털"], ["daniel.html", "다니엘아마츠학교 학부모 서비스"], ["home-daniel.html", "다니엘아마츠학교 학부모"], ["home-jihyebit.html", "그루터기 선교원 학부모"], ["home.html", "학부모 홈"], ["info.html", "보호자 정보 확인"], ["jihyebit.html", "그루터기 선교원 학부모 서비스"], ["login-daniel.html", "로그인 · 다니엘아마츠학교"], ["login-jihyebit.html", "로그인 · 그루터기 선교원"], ["login.html", "로그인"]],
+  "dream-brew": [["admin.html", "주문 취합 관리"], ["brochure.html", "안내지"], ["poster.html", "안내 포스터"], ["statement.html", "거래명세서 발급"]],
+  "gijil": [["room.html", "빚으신 나 모임방"]],
+  "grutergi-coop.github.io": [["coop/notice.html", "공고(안) (검토용)"], ["privacy.html", "개인정보 처리방침"], ["admin/", "관리자"], ["coop/", "협동조합 (검토용)"], ["member/", "조합원"], ["notice/", "공고·공시"]],
+  "gyosa-seongyosa": [["about.html", "기능 안내"], ["academic.html", "학사일정"], ["act-expense.html", "활동 경비"], ["admin.html", "관리자"], ["approval.html", "전자결재"], ["archive.html", "PDF 보관본"], ["attend.html", "출석부"], ["board.html", "게시판"], ["build-expense.html", "공사 경비"], ["calendar.html", "구글 캘린더"], ["cert.html", "증명서 발급"], ["checkin.html", "출근부"], ["class-parents.html", "우리 반 학부모"], ["class.html", "반편성"], ["club-admin.html", "동아리"], ["club-status.html", "동아리 현황"], ["consult.html", "학부모 상담"], ["directory.html", "교직원 명부"], ["expense.html", "수행성 경비"], ["family-notice.html", "가정통신문"], ["history.html", "연혁"], ["install-guide.html", "앱으로 설치하기"], ["message.html", "쪽지함"], ["minutes.html", "회의록"], ["nhp.html", "나학평"], ["parent-admin.html", "학부모 관리"], ["parent-expense.html", "수행성 경비 안내 · 다니엘아마츠학교"], ["payreq.html", "경비 지급 요청서"], ["schedule-assign.html", "시간표 배치"], ["site-admin.html", "홈페이지 관리"], ["students.html", "학생관리"], ["timetable-final.html", "완성 시간표"], ["timetable.html", "시간표"], ["work.html", "근무시간"]],
+  "metronome": [["privacy.html", "개인정보처리방침"]],
+  "public-web": [["about-daniel.html", "소개 · 다니엘아마츠학교"], ["about-jihyebit.html", "소개 · 그루터기 선교원"], ["admission-daniel.html", "입학 안내 · 다니엘아마츠학교"], ["admission-jihyebit.html", "입학 안내 · 그루터기 선교원"], ["jihyebit.html", "홈 · 그루터기 선교원"], ["news-daniel.html", "소식 · 다니엘아마츠학교"], ["news-jihyebit.html", "소식 · 그루터기 선교원"], ["visit-daniel.html", "오시는 길 · 다니엘아마츠학교"], ["visit-jihyebit.html", "오시는 길 · 그루터기 선교원"]],
+  "rhythm-house": [["board.html", "연습실 현황판"], ["display.html", "전체 현황판 (와이드)"]],
+  "suhak-sireoyeo": [["admin.html", "관리자"], ["coverage.html", "정류장 채움 지도"]],
+  "taxi-app": [["intro.html", "택시 기사님의 하루 목표와 월급"], ["privacy.html", "개인정보 처리방침"], ["taxi-stats.html", "택시 매출 관리"], ["terms.html", "이용약관"]],
+  "uri-eonje": [["admin.html", "관리자"]],
+};
+
+/* 앱 아이콘 그림 — 사이트 주소 기준 경로. 꽉 찬 정사각형 그림(apple-touch-icon·maskable)을 골라
+   모든 앱 아이콘이 같은 크기로 보이게 함. 여기 없는 앱은 '아이콘 없음'으로 보임 */
+export const ICONS = {
+  "amsong": "icons/icon-maskable-512.png",
+  "badasseugi-helper": "icons/apple-touch-icon.png",
+  "bellkeeper": "icons/icon-maskable-512.png",
+  "bulmung-note": "icons/apple-touch-icon.png",
+  "chronos-planner": "icon-512.png",
+  "cuepad": "apple-touch-icon.png",
+  "daniel-amatz": "icons/icon-192x192.png",
+  "emergency-stock": "img/apple-touch-icon.png",
+  "gijil": "icons/apple-touch-icon.png",
+  "grutergi-coop.github.io": "assets/apple-touch-icon.png",
+  "gyosa-seongyosa": "icon-192.png",
+  "jeja-life": "apple-touch-icon.png",
+  "joycorner-note": "apple-touch-icon.png",
+  "metronome": "icons/icon-maskable-512.png",
+  "mokyang-note": "icons/apple-touch-icon.png",
+  "rhythm-house": "icon-192.png",
+  "rhythm-house-score": "icon-192.png",
+  "segyeopjul": "icons/icon-192.png",
+  "suhak-sireoyeo": "icons/apple-touch-icon.png",
+  "taxi-app": "apple-touch-icon.png",
+  "uri-eonje": "img/icon-maskable.png",
+};
