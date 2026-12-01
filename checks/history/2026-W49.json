@@ -1,0 +1,395 @@
+{
+ "at": "2026-12-01T03:33:16.802Z",
+ "week": "2026-W49",
+ "results": [
+  {
+   "name": "amsong",
+   "repo": "amsong",
+   "url": "https://artist4rhythm-hub.github.io/amsong/",
+   "ok": true,
+   "ms": 506,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 13,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/amsong-light.jpg",
+    "dark": "checks/shots/amsong-dark.jpg"
+   }
+  },
+  {
+   "name": "badasseugi-helper",
+   "repo": "badasseugi-helper",
+   "url": "https://artist4rhythm-hub.github.io/badasseugi-helper/",
+   "ok": true,
+   "ms": 513,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 16.8,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/badasseugi-helper-light.jpg",
+    "dark": "checks/shots/badasseugi-helper-dark.jpg"
+   }
+  },
+  {
+   "name": "bellkeeper",
+   "repo": "bellkeeper",
+   "url": "https://artist4rhythm-hub.github.io/bellkeeper/",
+   "ok": true,
+   "ms": 745,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 13.2,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/bellkeeper-light.jpg",
+    "dark": "checks/shots/bellkeeper-dark.jpg"
+   }
+  },
+  {
+   "name": "bulmung-note",
+   "repo": "bulmung-note",
+   "url": "https://artist4rhythm-hub.github.io/bulmung-note/",
+   "ok": true,
+   "ms": 539,
+   "status": 200,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 ()"
+   ],
+   "mobileOverflow": 0,
+   "darkContrast": 6.5,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/bulmung-note-light.jpg",
+    "dark": "checks/shots/bulmung-note-dark.jpg"
+   }
+  },
+  {
+   "name": "chronos-planner",
+   "repo": "chronos-planner",
+   "url": "https://artist4rhythm-hub.github.io/chronos-planner/",
+   "ok": true,
+   "ms": 327,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 4.4,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/chronos-planner-light.jpg",
+    "dark": "checks/shots/chronos-planner-dark.jpg"
+   }
+  },
+  {
+   "name": "cuepad",
+   "repo": "cuepad",
+   "url": "https://artist4rhythm-hub.github.io/cuepad/",
+   "ok": true,
+   "ms": 327,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 12,
+   "darkContrast": 16.6,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/cuepad-light.jpg",
+    "dark": "checks/shots/cuepad-dark.jpg"
+   }
+  },
+  {
+   "name": "daniel-amatz",
+   "repo": "daniel-amatz",
+   "url": "https://artist4rhythm-hub.github.io/daniel-amatz/",
+   "ok": true,
+   "ms": 513,
+   "status": 200,
+   "consoleErrors": [
+    "A bad HTTP response code (404) was received when fetching the script.",
+    "Missing or insufficient permissions."
+   ],
+   "mobileOverflow": 0,
+   "darkContrast": 1.2,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/daniel-amatz-light.jpg",
+    "dark": "checks/shots/daniel-amatz-dark.jpg"
+   }
+  },
+  {
+   "name": "daniel-parents",
+   "repo": "daniel-parents",
+   "url": "https://artist4rhythm-hub.github.io/daniel-parents/",
+   "ok": true,
+   "ms": 316,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 11.9,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/daniel-parents-light.jpg",
+    "dark": "checks/shots/daniel-parents-dark.jpg"
+   }
+  },
+  {
+   "name": "dream-brew",
+   "repo": "dream-brew",
+   "url": "https://artist4rhythm-hub.github.io/dream-brew/",
+   "ok": true,
+   "ms": 499,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 10,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/dream-brew-light.jpg",
+    "dark": "checks/shots/dream-brew-dark.jpg"
+   }
+  },
+  {
+   "name": "emergency-stock",
+   "repo": "emergency-stock",
+   "url": "https://artist4rhythm-hub.github.io/emergency-stock/",
+   "ok": true,
+   "ms": 405,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 12.6,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/emergency-stock-light.jpg",
+    "dark": "checks/shots/emergency-stock-dark.jpg"
+   }
+  },
+  {
+   "name": "gijil",
+   "repo": "gijil",
+   "url": "https://artist4rhythm-hub.github.io/gijil/",
+   "ok": true,
+   "ms": 486,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 14.9,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/gijil-light.jpg",
+    "dark": "checks/shots/gijil-dark.jpg"
+   }
+  },
+  {
+   "name": "gyosa-seongyosa",
+   "repo": "gyosa-seongyosa",
+   "url": "https://artist4rhythm-hub.github.io/gyosa-seongyosa/",
+   "ok": true,
+   "ms": 580,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 14.3,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/gyosa-seongyosa-light.jpg",
+    "dark": "checks/shots/gyosa-seongyosa-dark.jpg"
+   }
+  },
+  {
+   "name": "hyunwoo-control",
+   "repo": "hyunwoo-control",
+   "url": "https://artist4rhythm-hub.github.io/hyunwoo-control/",
+   "ok": true,
+   "ms": 654,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 1.1,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/hyunwoo-control-light.jpg",
+    "dark": "checks/shots/hyunwoo-control-dark.jpg"
+   }
+  },
+  {
+   "name": "jeja-life",
+   "repo": "jeja-life",
+   "url": "https://artist4rhythm-hub.github.io/jeja-life/",
+   "ok": true,
+   "ms": 513,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 8.8,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/jeja-life-light.jpg",
+    "dark": "checks/shots/jeja-life-dark.jpg"
+   }
+  },
+  {
+   "name": "joycorner-note",
+   "repo": "joycorner-note",
+   "url": "https://artist4rhythm-hub.github.io/joycorner-note/",
+   "ok": true,
+   "ms": 769,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 12.7,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/joycorner-note-light.jpg",
+    "dark": "checks/shots/joycorner-note-dark.jpg"
+   }
+  },
+  {
+   "name": "metronome",
+   "repo": "metronome",
+   "url": "https://artist4rhythm-hub.github.io/metronome/",
+   "ok": true,
+   "ms": 684,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 16.4,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/metronome-light.jpg",
+    "dark": "checks/shots/metronome-dark.jpg"
+   }
+  },
+  {
+   "name": "mokyang-note",
+   "repo": "mokyang-note",
+   "url": "https://artist4rhythm-hub.github.io/mokyang-note/",
+   "ok": true,
+   "ms": 644,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 15,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/mokyang-note-light.jpg",
+    "dark": "checks/shots/mokyang-note-dark.jpg"
+   }
+  },
+  {
+   "name": "public-web",
+   "repo": "public-web",
+   "url": "https://artist4rhythm-hub.github.io/public-web/",
+   "ok": true,
+   "ms": 354,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 14.6,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/public-web-light.jpg",
+    "dark": "checks/shots/public-web-dark.jpg"
+   }
+  },
+  {
+   "name": "rhythm-house",
+   "repo": "rhythm-house",
+   "url": "https://artist4rhythm-hub.github.io/rhythm-house/",
+   "ok": true,
+   "ms": 868,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 14.4,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/rhythm-house-light.jpg",
+    "dark": "checks/shots/rhythm-house-dark.jpg"
+   }
+  },
+  {
+   "name": "rhythm-house-score",
+   "repo": "rhythm-house-score",
+   "url": "https://artist4rhythm-hub.github.io/rhythm-house-score/",
+   "ok": true,
+   "ms": 413,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 15.3,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/rhythm-house-score-light.jpg",
+    "dark": "checks/shots/rhythm-house-score-dark.jpg"
+   }
+  },
+  {
+   "name": "segyeopjul",
+   "repo": "segyeopjul",
+   "url": "https://artist4rhythm-hub.github.io/segyeopjul/",
+   "ok": true,
+   "ms": 419,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 11.4,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/segyeopjul-light.jpg",
+    "dark": "checks/shots/segyeopjul-dark.jpg"
+   }
+  },
+  {
+   "name": "suhak-sireoyeo",
+   "repo": "suhak-sireoyeo",
+   "url": "https://artist4rhythm-hub.github.io/suhak-sireoyeo/",
+   "ok": true,
+   "ms": 1088,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 13.7,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/suhak-sireoyeo-light.jpg",
+    "dark": "checks/shots/suhak-sireoyeo-dark.jpg"
+   }
+  },
+  {
+   "name": "taxi-app",
+   "repo": "taxi-app",
+   "url": "https://artist4rhythm-hub.github.io/taxi-app/",
+   "ok": true,
+   "ms": 568,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 10.3,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/taxi-app-light.jpg",
+    "dark": "checks/shots/taxi-app-dark.jpg"
+   }
+  },
+  {
+   "name": "uri-eonje",
+   "repo": "uri-eonje",
+   "url": "https://artist4rhythm-hub.github.io/uri-eonje/",
+   "ok": true,
+   "ms": 425,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 13.2,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/uri-eonje-light.jpg",
+    "dark": "checks/shots/uri-eonje-dark.jpg"
+   }
+  }
+ ]
+}
