@@ -1,11 +1,12 @@
 /* =========================================================
-   관제탑 서비스 워커  v1  (2026-12-01)
+   관제탑 서비스 워커  v2  (2026-12-01)
+   - v2: 디자인 파일(style.css) 새 버전을 받도록 숫자 올림
    - v1: 처음 만듦. 앱 껍데기만 보관(오프라인에서도 화면은 열림).
          자료는 Firebase가 실시간으로 가져오므로 보관하지 않음.
    - 파일을 고치면 CACHE 이름의 숫자를 올려 주세요.
    ========================================================= */
-const CACHE = "hc-v1";
-const SHELL = ["./", "index.html", "style.css?v=1", "app.js?v=1", "firebase-config.js", "icon.svg", "icon-192.png", "manifest.webmanifest"];
+const CACHE = "hc-v2";
+const SHELL = ["./", "index.html", "style.css?v=2", "app.js?v=1", "firebase-config.js", "icon.svg", "icon-192.png", "manifest.webmanifest"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
