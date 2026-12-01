@@ -1,5 +1,6 @@
 /* =========================================================
-   관제탑 서비스 워커  v4  (2026-12-01)
+   관제탑 서비스 워커  v5  (2026-12-02)
+   - v5: 새 버전 파일 이름(style.css?v=5 · app.js?v=5), 새 아이콘 보관
    - v4: 새 버전 파일 이름, catalog.js 보관. 관제탑 폴더 밖(다른 앱 사이트)을 읽는 요청은 건드리지 않음
    - v3.1: app.js?v=3.1 로 바꿈
    - v3: 새 버전 파일 이름으로 바꿈, 자동 점검 결과(checks/)는 보관하지 않음
@@ -8,8 +9,8 @@
          자료는 Firebase가 실시간으로 가져오므로 보관하지 않음.
    - 파일을 고치면 CACHE 이름의 숫자를 올려 주세요.
    ========================================================= */
-const CACHE = "hc-v4";
-const SHELL = ["./", "index.html", "style.css?v=4", "app.js?v=4", "firebase-config.js", "catalog.js", "icon.svg", "icon-192.png", "manifest.webmanifest"];
+const CACHE = "hc-v5";
+const SHELL = ["./", "index.html", "style.css?v=5", "app.js?v=5", "firebase-config.js", "catalog.js", "icon.svg", "icon-192.png", "manifest.webmanifest"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {

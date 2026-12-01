@@ -1,3 +1,4 @@
+/* v5 (2026-12-02): 홈 맨 위 한 줄 상태·오늘 할 일, 오른쪽 앱 서랍, 접속 수 화면(막대·숫자), 설정 서랍의 관리 단추 — 맨 아래 v5 부분 */
 /* v4 (2026-12-01): 앱 아이콘 그림, 바로 열기 모음, 빠른 찾기 단추, 자주 쓰는 앱 별 — 맨 아래 v4 부분 */
 /* v3.1 (2026-12-01): 목록 안 작은 단추 글자가 회색으로 묻히던 것 고침 — 맨 아래 */
 /* v3 (2026-12-01): 주소록 칩 링크 밑줄 없앰, 목록 단추 줄어들지 않게 — 맨 아래 v3 부분 */
@@ -299,3 +300,67 @@ a.chip:hover{filter:brightness(.97)}
 }
 .card>.d-more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:32px}
 .card>.d-more>summary::-webkit-details-marker{display:none}
+
+/* ---------- v5: 홈 한 줄 상태 · 오늘 할 일 · 앱 서랍 · 접속 수 ---------- */
+.hero{display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:var(--r-card);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);flex-wrap:wrap}
+.hero.ok{background:color-mix(in srgb,var(--ok) 9%,var(--surface));border-color:color-mix(in srgb,var(--ok) 30%,var(--line))}
+.hero.warn{background:color-mix(in srgb,var(--warn) 9%,var(--surface));border-color:color-mix(in srgb,var(--warn) 30%,var(--line))}
+.hero.bad{background:color-mix(in srgb,var(--bad) 8%,var(--surface));border-color:color-mix(in srgb,var(--bad) 30%,var(--line))}
+.hero-ico{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:var(--surface);flex:none}
+.hero.ok .hero-ico{background:var(--ok)} .hero.warn .hero-ico{background:var(--warn)} .hero.bad .hero-ico{background:var(--bad)}
+.hero-ico .ms{font-size:30px;font-variation-settings:'FILL' 1}
+.hero-txt{flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px}
+.hero-txt b{font-size:var(--t2);line-height:1.25}
+.hero-txt span{font-size:var(--t5);color:var(--text2)}
+.hero-nums{display:flex;gap:8px}
+.hero-nums button{min-width:86px;min-height:58px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:inherit;transition:transform .1s,background .15s}
+.hero-nums button:hover{background:var(--surface2)}
+.hero-nums button:active{transform:scale(.96)}
+.hero-nums b{font-size:var(--t3);font-variant-numeric:tabular-nums;line-height:1.2}
+.hero-nums small{font-size:var(--t6);color:var(--text2)}
+.li.todo{padding:0;gap:6px}
+.todo-main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:8px 6px;min-height:58px;border:0;border-radius:10px;background:transparent;color:inherit;
+  font-family:inherit;font-size:inherit;text-align:left;cursor:pointer;transition:background .15s}
+.todo-main:hover{background:var(--surface2)}
+.todo-main:active{transform:scale(.99)}
+.todo-main>.ms:last-child{color:var(--text2)}
+.todo-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+button.li-btn{width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit;font-family:inherit;text-align:left;cursor:pointer;border-radius:0}
+button.li-btn:last-child{border-bottom:0}
+button.li-btn:hover{background:var(--surface2)}
+button.li-btn>.ms:last-child{color:var(--text2)}
+button.chip{border:0;cursor:pointer;font-family:inherit}
+button.chip:hover{filter:brightness(.96)}
+.side.wide{width:min(460px,96vw)}
+.side-app .d-more{margin-top:12px}
+.side-app .d-more>summary{cursor:pointer;font-size:var(--t6);color:var(--text2);list-style:none;display:inline-flex;align-items:center;gap:4px;min-height:32px}
+.side-app .d-more>summary::-webkit-details-marker{display:none}
+.side-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.side-nums>div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;display:flex;flex-direction:column;gap:2px}
+.side-nums b{font-size:var(--t3);font-variant-numeric:tabular-nums}
+.side-nums small{font-size:var(--t6);color:var(--text2)}
+.side-link{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);
+  color:var(--text);font-family:inherit;font-size:var(--t5);text-align:left;cursor:pointer}
+.side-link:hover{background:var(--surface2)}
+.side-link>.sl-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.side-link small{font-size:var(--t6);color:var(--text2)}
+.side-link>.ms:first-child{color:var(--accent)}
+.vbar{height:8px;border-radius:var(--r-pill);background:var(--surface2);margin:6px 0 4px;overflow:hidden;max-width:420px}
+.vbar i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.vnum{display:flex;flex-direction:column;align-items:flex-end;min-width:64px}
+.vnum b{font-size:var(--t2);font-variant-numeric:tabular-nums;line-height:1.1}
+.vnum small{font-size:var(--t6);color:var(--text2)}
+.dbars{display:flex;align-items:flex-end;gap:4px}
+.dbars>div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px}
+.dbars span{font-size:11px;font-weight:600;min-height:14px}
+.dbars i{display:block;width:100%;max-width:28px;border-radius:5px 5px 2px 2px;background:color-mix(in srgb,var(--accent) 45%,var(--surface2))}
+.dbars i.now{background:var(--accent)}
+.dbars small{font-size:11px;color:var(--text2)}
+@media (max-width:560px){
+  .hero{padding:16px}
+  .hero-nums{width:100%}
+  .hero-nums button{flex:1;min-width:0}
+  .drawer.vis>summary .vnum{order:2}
+  .dbars{gap:2px}
+}

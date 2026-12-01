@@ -24,17 +24,23 @@
      · 주소록: 앱 안의 다른 화면(관리자 페이지 등) 모음, Cloudflare Pages 구분
      · GitHub에 마지막으로 올린 날을 앱마다 기록
      · 같은 주소 안의 사이트는 접속 확인을 실제 응답으로 판단
+   - v5 (2026-12-02)
+     · 홈을 단순하게: 맨 위 한 줄 상태(모두 괜찮음/살펴볼 앱) → 오늘 할 일(급한 순서) → 바로 열기 → '자세히 보기' 서랍들
+       (점검·접속 상태·실제 사용·최근 업데이트·묶음별·최근 8주는 서랍을 열어야 보이게)
+     · 앱 서랍: 홈·찾기에서 앱을 누르면 오른쪽 서랍에 그 앱의 상태·할 일·자세한 정보가 열림
+     · 새 화면 '접속 수': 앱마다 오늘·7일·30일·지금까지 접속 수를 한눈에, 서랍을 열면 화면(페이지)별 숫자
+     · 메뉴: 홈 · 앱 목록 · 접속 수 · 주간 점검 · 주소록 (관리자는 ⚙ 설정 서랍 안으로)
    ========================================================= */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDocs,
-  query, orderBy, limit, where, serverTimestamp, writeBatch, Timestamp }
+  query, orderBy, limit, where, serverTimestamp, writeBatch, Timestamp, getCountFromServer }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig, OWNER_EMAIL, GITHUB_USER } from "./firebase-config.js";
 import { CATALOG_VER, GROUPS, CATALOG, EXTERNAL_SITES } from "./catalog.js";
 
-const APP_VER = "v4";
+const APP_VER = "v5";
 const SITE = "https://artist4rhythm-hub.github.io/hyunwoo-control/";
 const REPO = "artist4rhythm-hub/hyunwoo-control";
 const fb = initializeApp(firebaseConfig);
@@ -53,8 +59,8 @@ const STATUS = { live: ["운영 중", "ok"], dev: ["만드는 중", "warn"], pau
 const ICONS = ["apps","school","groups","church","menu_book","coffee","schedule","music_note","graphic_eq","local_taxi",
   "notifications","calendar_month","edit_note","payments","family_restroom","dashboard","sticky_note_2","videocam","lan","star"];
 const WIDGETS = [
-  ["launch", "바로 열기"], ["summary", "요약 카드"], ["issues", "지금 볼 것"], ["updates", "최근 업데이트"], ["week", "이번 주 점검"], ["ping", "접속 상태"],
-  ["stale", "아직 안 본 앱"], ["groups", "묶음별 현황"], ["trend", "최근 8주 점검"],
+  ["todo", "오늘 할 일"], ["launch", "바로 열기"], ["week", "서랍: 이번 주 점검"], ["ping", "서랍: 접속 상태"], ["usage", "서랍: 실제 사용"],
+  ["updates", "서랍: 최근 업데이트"], ["groups", "서랍: 묶음별 현황"], ["trend", "서랍: 최근 8주 점검"],
 ];
 const HOSTING = { github: "GitHub Pages", cloudflare: "Cloudflare Pages", external: "외부 사이트" };
 const DEFAULT_SETTINGS = { theme: "light", fontSize: "m", widgets: Object.fromEntries(WIDGETS.map(w => [w[0], true])),
@@ -197,7 +203,7 @@ function listen() {
 /* =========================================================
    화면 이동
    ========================================================= */
-const TITLES = { home: ["space_dashboard", "홈"], apps: ["apps", "앱 목록"], check: ["fact_check", "주간 점검"], links: ["link", "주소록"], admin: ["shield_person", "관리자"] };
+const TITLES = { home: ["space_dashboard", "홈"], apps: ["apps", "앱 목록"], visits: ["insights", "접속 수"], check: ["fact_check", "주간 점검"], links: ["link", "주소록"], admin: ["shield_person", "관리자"] };
 function go(v) {
   if (!TITLES[v]) v = "home";
   S.view = v; history.replaceState(null, "", "#" + v);
@@ -210,10 +216,15 @@ function render(anim) {
   if (!S.user) return;
   const el = $("#view");
   $$("details[data-key]", el).forEach(d => keepOpen[d.dataset.key] = d.open);
-  const html = { home: viewHome, apps: viewApps, check: viewCheck, links: viewLinks, admin: viewAdmin }[S.view]();
+  const html = { home: viewHome, apps: viewApps, visits: viewVisits, check: viewCheck, links: viewLinks, admin: viewAdmin }[S.view]();
   el.innerHTML = `<div class="${anim ? "view" : ""}">${html}</div>`;
   $$("details[data-key]", el).forEach(d => { if (d.dataset.key in keepOpen) d.open = keepOpen[d.dataset.key]; });
   bindCommon(el);
+  // 앱 서랍이 열려 있으면 새 자료로 다시 그림
+  if (sideApp && $("#side").classList.contains("on")) {
+    const a = S.apps.find(x => x.id === sideApp);
+    if (a && !a.deleted) drawAppSide(a); else closeSide();
+  }
 }
 
 /* ---------- 계산 ---------- */
@@ -297,90 +308,134 @@ function viewHome() {
   if (!apps.length) return `<div class="card">${empty("아직 등록한 앱이 없어요. GitHub에서 불러오거나 직접 추가해 보세요.")}
     <div class="row" style="justify-content:center"><button class="btn primary" data-act="gh">${ms("download")}GitHub에서 불러오기</button>
     <button class="btn" data-act="add">${ms("add")}직접 추가</button></div></div>`;
-  const done = act.filter(a => isDone(a.id)).length;
+  const todo = todoItems(apps);
+  const undone = act.filter(a => !isDone(a.id));
+  const done = act.length - undone.length;
   const pct = act.length ? Math.round(done / act.length * 100) : 0;
-  const pOk = apps.filter(a => a.url && a.ping?.ok).length, pBad = apps.filter(a => a.url && a.ping && !a.ping.ok).length;
-  const pNone = apps.length - pOk - pBad;
-  const prob = apps.map(a => [a, problemsOf(a)]).filter(x => x[1].length);
-  const days = apps.map(a => daysAgo(a.pushedAt)).filter(n => n != null);
-  let out = "";
-  if (w.launch) out += launcher(apps);
-  if (w.summary) out += `<div class="grid g4" style="margin-top:${out ? 14 : 0}px">
-    ${stat("apps", "전체 앱", apps.length, usedGroups().map(g => [g, apps.filter(a => groupOf(a) === g).length]).sort((x, y) => y[1] - x[1]).slice(0, 3).map(x => `${x[0]} ${x[1]}`).join(" · "))}
-    ${stat("priority_high", "지금 볼 것", prob.length, prob.length ? "자동 점검 · 접속 · 실제 오류" : "문제가 없어요")}
-    ${stat("update", "이번 주에 고친 앱", days.length ? days.filter(n => n <= 7).length : "-", "최근 7일 안에 GitHub에 올림")}
-    ${stat("inventory_2", "오래 그대로인 앱", days.length ? days.filter(n => n > 120).length : "-", "120일 넘게 고치지 않음")}
-  </div>`;
-  const top = [];
-  if (w.issues) top.push(`<div class="card"><div class="sec-title">${ms("priority_high")}지금 볼 것 <span class="chip ${prob.length ? "bad" : "ok"}">${prob.length}개</span>
-      ${info("매주 자동 점검 결과, 접속 확인, 연결 코드로 들어온 실제 오류를 모아서 보여요.")}</div>
-    ${prob.length ? `<div class="list">${prob.slice(0, 6).map(([a, p]) => `<div class="li">${appIco(a)}
-      <div style="flex:1;min-width:0"><div class="t">${esc(a.name)}</div><div class="row" style="gap:4px;margin-top:3px">${p.map(x => `<span class="chip ${x[0]}">${esc(x[1])}</span>`).join("")}</div></div>
-      ${a.url ? `<a class="btn icon s" href="${esc(a.url)}" target="_blank" rel="noopener" aria-label="${esc(a.name)} 열기">${ms("open_in_new")}</a>` : ""}</div>`).join("")}</div>
-      ${prob.length > 6 ? `<p class="muted" style="font-size:var(--t6);margin:8px 0 0">그 밖에 ${prob.length - 6}개 더 있어요. 주간 점검에서 볼 수 있어요.</p>` : ""}` : empty("지금 볼 문제가 없어요.")}</div>`);
-  if (w.updates) {
-    const up = apps.filter(a => daysAgo(a.pushedAt) != null).sort((x, y) => toDate(y.pushedAt) - toDate(x.pushedAt));
-    const old = up.filter(a => daysAgo(a.pushedAt) > 120);
-    top.push(`<div class="card"><div class="sec-title">${ms("update")}최근 업데이트 ${info("GitHub 저장소에 마지막으로 올린 날이에요. 비공개 저장소와 외부 사이트는 알 수 없어요.")}</div>
-      ${up.length ? `<div class="list">${up.slice(0, 6).map(a => `<div class="li">${appIco(a)}<div style="flex:1;min-width:0"><div class="t">${esc(a.name)}</div>
-        <div class="s">${agoText(a.pushedAt)}${verOf(a) ? " · " + esc(verOf(a)) : ""}</div></div></div>`).join("")}</div>
-        ${old.length ? `<p class="muted" style="font-size:var(--t6);margin:8px 0 0">오래 그대로인 앱: ${old.slice(-5).reverse().map(a => `${esc(a.name)}(${daysAgo(a.pushedAt)}일)`).join(", ")}</p>` : ""}` : empty("GitHub을 한 번 확인하면 여기에 보여요.")}</div>`);
+  const nBad = todo.filter(t => t.sev === "bad").length;
+  const opens = S.reports.filter(r => r.type === "open" && r.msg !== "page");
+  const today = opens.filter(r => toDate(r.at) >= startOfToday()).length;
+
+  /* 1) 맨 위 한 줄 상태 */
+  const state = nBad ? "bad" : todo.length ? "warn" : "ok";
+  const head = {
+    ok: ["check_circle", "모두 괜찮아요", "지금 살펴볼 문제가 없어요."],
+    warn: ["error", `살펴볼 앱 ${todo.length}개`, "급하지는 않지만 한번 봐 주세요."],
+    bad: ["report", `바로 볼 앱 ${nBad}개`, `응답이 없거나 오류가 난 앱이 있어요.${todo.length > nBad ? ` 그 밖에 ${todo.length - nBad}개` : ""}`],
+  }[state];
+  let out = `<section class="hero ${state}">
+    <div class="hero-ico">${ms(head[0])}</div>
+    <div class="hero-txt"><b>${head[1]}</b><span>${head[2]}</span></div>
+    <div class="hero-nums">
+      <button data-go2="apps"><b>${apps.length}</b><small>앱</small></button>
+      <button data-go2="visits"><b>${today}</b><small>오늘 접속</small></button>
+      <button data-go2="check"><b>${pct}%</b><small>이번 주 점검</small></button>
+    </div></section>`;
+
+  /* 2) 오늘 할 일: 급한 순서, 누르면 앱 서랍 */
+  if (w.todo) {
+    const list = todoAll ? todo : todo.slice(0, 5);
+    const rows = list.map(t => `<div class="li todo">
+      <button class="todo-main" data-app="${t.a.id}" aria-label="${esc(t.a.name)} 자세히 보기">${appIco(t.a)}
+        <span class="todo-txt"><span class="t">${esc(t.a.name)}</span><span class="row" style="gap:4px">${t.chips.map(x => `<span class="chip ${x[0]}">${esc(x[1])}</span>`).join("")}</span></span>
+        ${ms("chevron_right")}</button>
+      ${t.a.url ? `<a class="btn icon s" href="${esc(t.a.url)}" target="_blank" rel="noopener" aria-label="${esc(t.a.name)} 열기">${ms("open_in_new")}</a>` : ""}</div>`);
+    if (undone.length) rows.push(`<div class="li todo"><button class="todo-main" data-go2="check"><span class="app-ico">${ms("fact_check")}</span>
+      <span class="todo-txt"><span class="t">이번 주 점검</span><span class="s">아직 안 본 앱 ${undone.length}개 · ${done}/${act.length} 완료</span></span>${ms("chevron_right")}</button></div>`);
+    out += `<div class="card" style="margin-top:14px"><div class="sec-title">${ms("checklist")}오늘 할 일
+      <span class="chip ${nBad ? "bad" : rows.length ? "warn" : "ok"}">${rows.length}개</span>
+      ${info("문제가 있는 앱이 급한 순서로 와요. 줄을 누르면 오른쪽 서랍에서 그 앱의 상태를 자세히 볼 수 있어요.")}<span class="spacer"></span>
+      ${todo.length > 5 ? `<button class="btn t" data-act="todoall">${todoAll ? "접기" : `모두 보기 ${todo.length}`}</button>` : ""}</div>
+      ${rows.length ? `<div class="list">${rows.join("")}</div>` : empty("오늘 할 일이 없어요. 모두 괜찮아요.")}</div>`;
   }
-  if (top.length) out += `<div class="grid g2" style="margin-top:14px">${top.join("")}</div>`;
-  const mid = [];
+
+  /* 3) 바로 열기 */
+  if (w.launch) out += `<div style="margin-top:14px">${launcher(apps)}</div>`;
+
+  /* 4) 자세히 보기: 서랍을 열어야 보임 (처음엔 지금 상태만 · 열면 내용) */
+  const dr = [];
   if (w.week) {
     const per = CHECKS.map(c => [c[1], act.filter(a => appCheck(a.id)[c[0]]).length]);
-    mid.push(`<div class="card"><div class="sec-title">${ms("fact_check")}이번 주 점검 <span class="muted" style="font-weight:400;font-size:var(--t6)">${weekRange()}</span>
-      ${info("쉬는 중인 앱은 빼고 셉니다. 5가지를 모두 확인하면 완료예요.")}</div>
-      <div class="row" style="gap:20px;flex-wrap:nowrap">
+    dr.push(homeDrawer("week", "fact_check", "이번 주 점검", `${weekRange()} · 아직 안 본 앱 ${undone.length}개`,
+      `<span class="chip ${pct === 100 ? "ok" : ""}">${pct}% · ${done}/${act.length}</span>`,
+      `<div class="row" style="gap:20px;flex-wrap:nowrap;margin-top:14px">
         <div class="ring" style="--p:${pct}"><div><b>${pct}%</b><small>${done}/${act.length} 완료</small></div></div>
-        <div class="bars" style="flex:1">${per.map(([n, c]) => bar(n, c, act.length)).join("")}</div>
-      </div><div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn s" data-go2="check">${ms("arrow_forward")}점검하러 가기</button></div></div>`);
+        <div class="bars" style="flex:1">${per.map(([n, c]) => bar(n, c, act.length)).join("")}</div></div>
+      ${undone.length ? `<div class="row" style="gap:6px;margin-top:12px">${undone.slice(0, 8).map(a => `<button class="chip" data-app="${a.id}">${esc(a.name)} ${checkCount(a.id)}/${CHECKS.length}</button>`).join("")}${undone.length > 8 ? `<span class="chip">그 밖에 ${undone.length - 8}개</span>` : ""}</div>` : ""}
+      <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn s" data-go2="check">${ms("arrow_forward")}점검하러 가기</button></div>`));
   }
   if (w.ping) {
-    const tot = apps.length || 1;
+    const pOk = apps.filter(a => a.url && a.ping?.ok).length, pBad = apps.filter(a => a.url && a.ping && !a.ping.ok).length;
+    const pNone = apps.length - pOk - pBad, tot = apps.length || 1;
     const last = apps.map(a => toDate(a.ping?.at)).filter(Boolean).sort((a, b) => b - a)[0];
-    mid.push(`<div class="card"><div class="sec-title">${ms("sensors")}접속 상태 ${info("사이트가 응답하는지만 봅니다. 화면이 제대로 나오는지는 주간 점검에서 확인해요.")}</div>
-      <div class="stat"><div class="num">${pOk}<span class="muted" style="font-size:var(--t4);font-weight:500"> / ${apps.length} 응답</span></div></div>
-      <div class="stack" style="margin-top:10px"><i style="width:${pOk / tot * 100}%;background:var(--ok)"></i><i style="width:${pBad / tot * 100}%;background:var(--bad)"></i><i style="width:${pNone / tot * 100}%;background:var(--line)"></i></div>
+    dr.push(homeDrawer("ping", "sensors", "접속 상태", `사이트가 응답하는지 · 마지막 확인 ${last ? fmtTime(last) : "-"}`,
+      `<span class="chip ok">${pOk}/${apps.length} 응답</span>${pBad ? `<span class="chip bad">응답 없음 ${pBad}</span>` : ""}`,
+      `<div class="stack" style="margin-top:14px"><i style="width:${pOk / tot * 100}%;background:var(--ok)"></i><i style="width:${pBad / tot * 100}%;background:var(--bad)"></i><i style="width:${pNone / tot * 100}%;background:var(--line)"></i></div>
       <div class="legend"><span><b style="background:var(--ok)"></b>응답 ${pOk}</span><span><b style="background:var(--bad)"></b>응답 없음 ${pBad}</span><span><b style="background:var(--line)"></b>확인 전·주소 없음 ${pNone}</span></div>
-      <div class="row" style="margin-top:12px"><span class="muted" style="font-size:var(--t6)">마지막 확인 ${last ? fmtTime(last) : "-"}</span><span class="spacer"></span>
-      <button class="btn s primary" data-act="pingall">${ms("radar")}모두 접속 확인</button></div></div>`);
+      ${pBad ? `<div class="row" style="gap:6px;margin-top:10px">${apps.filter(a => a.url && a.ping && !a.ping.ok).map(a => `<button class="chip bad" data-app="${a.id}">${esc(a.name)}</button>`).join("")}</div>` : ""}
+      <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn s primary" data-act="pingall">${ms("radar")}모두 접속 확인</button></div>`));
   }
-  if (mid.length) out += `<div class="grid g2" style="margin-top:14px">${mid.join("")}</div>`;
-  const low = [];
-  if (w.stale) {
-    const st = act.filter(a => !isDone(a.id)).slice(0, 6);
-    low.push(`<div class="card"><div class="sec-title">${ms("pending_actions")}아직 안 본 앱 <span class="chip">${act.filter(a => !isDone(a.id)).length}개</span></div>
-      ${st.length ? `<div class="list">${st.map(a => `<div class="li">${appIco(a)}
-        <div style="flex:1;min-width:0"><div class="t">${esc(a.name)}</div><div class="s">${checkCount(a.id)}/${CHECKS.length} 확인</div></div>
-        <div class="bar" style="width:70px"><i style="width:${checkCount(a.id) / CHECKS.length * 100}%"></i></div></div>`).join("")}</div>`
-        : empty("이번 주 점검을 모두 마쳤어요.")}</div>`);
+  if (w.usage) {
+    const per = apps.map(a => [a, opens.filter(r => String(r.app || "").toLowerCase() === appKey(a)).length]).filter(x => x[1]).sort((x, y) => y[1] - x[1]);
+    const max = per[0]?.[1] || 1;
+    dr.push(homeDrawer("usage", "insights", "실제 사용", "최근 7일 · 연결 코드를 넣은 앱만 셀 수 있어요",
+      `<span class="chip">${opens.length}회</span>`,
+      `${per.length ? `<div class="bars" style="margin-top:14px">${per.slice(0, 6).map(([a, n]) => `<div><div class="bl"><span>${esc(a.name)}</span><span>${n}회</span></div><div class="bar"><i style="width:${n / max * 100}%"></i></div></div>`).join("")}</div>`
+        : `<p class="muted" style="font-size:var(--t6);margin:12px 0 0">최근 7일 접속 기록이 없어요.</p>`}
+      <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn s" data-go2="visits">${ms("arrow_forward")}접속 수 화면으로</button></div>`));
+  }
+  if (w.updates) {
+    const up = apps.filter(a => daysAgo(a.pushedAt) != null).sort((x, y) => toDate(y.pushedAt) - toDate(x.pushedAt));
+    const wk = up.filter(a => daysAgo(a.pushedAt) <= 7).length, old = up.filter(a => daysAgo(a.pushedAt) > 120);
+    dr.push(homeDrawer("updates", "update", "최근 업데이트", `GitHub에 올린 날 · 120일 넘게 그대로 ${old.length}개`,
+      `<span class="chip">이번 주 ${wk}개</span>`,
+      `${up.length ? `<div class="list" style="margin-top:6px">${up.slice(0, 6).map(a => `<button class="li li-btn" data-app="${a.id}">${appIco(a)}<div style="flex:1;min-width:0"><div class="t">${esc(a.name)}</div>
+        <div class="s">${agoText(a.pushedAt)}${verOf(a) ? " · " + esc(verOf(a)) : ""}</div></div>${ms("chevron_right")}</button>`).join("")}</div>
+        ${old.length ? `<p class="muted" style="font-size:var(--t6);margin:8px 0 0">오래 그대로인 앱: ${old.slice(-5).reverse().map(a => `${esc(a.name)}(${daysAgo(a.pushedAt)}일)`).join(", ")}</p>` : ""}`
+        : `<p class="muted" style="font-size:var(--t6);margin:12px 0 0">GitHub에 올린 날을 아직 모르는 앱만 있어요.</p>`}`));
   }
   if (w.groups) {
-    low.push(`<div class="card"><div class="sec-title">${ms("category")}묶음별 현황</div><div class="bars">
-      ${usedGroups().map(g => { const ga = apps.filter(a => groupOf(a) === g); const n = ga.length || 1;
+    const ug = usedGroups();
+    dr.push(homeDrawer("groups", "category", "묶음별 현황", `${ug.length}묶음 · 운영 중 ${apps.filter(a => a.status === "live").length}개`,
+      `<span class="chip">${apps.length}개</span>`,
+      `<div class="bars" style="margin-top:14px">${ug.map(g => { const ga = apps.filter(a => groupOf(a) === g); const n = ga.length || 1;
         return `<div><div class="bl"><span>${g}</span><span>${ga.length}개</span></div><div class="stack">
           <i style="width:${ga.filter(a => a.status === "live").length / n * 100}%;background:var(--ok)"></i>
           <i style="width:${ga.filter(a => a.status === "dev").length / n * 100}%;background:var(--gold)"></i>
-          <i style="width:${ga.filter(a => a.status === "paused").length / n * 100}%;background:var(--line)"></i></div></div>`; }).join("")}
-      </div><div class="legend"><span><b style="background:var(--ok)"></b>운영 중</span><span><b style="background:var(--gold)"></b>만드는 중</span><span><b style="background:var(--line)"></b>쉬는 중</span></div></div>`);
+          <i style="width:${ga.filter(a => a.status === "paused").length / n * 100}%;background:var(--line)"></i></div></div>`; }).join("")}</div>
+      <div class="legend"><span><b style="background:var(--ok)"></b>운영 중</span><span><b style="background:var(--gold)"></b>만드는 중</span><span><b style="background:var(--line)"></b>쉬는 중</span></div>`));
   }
   if (w.trend) {
     const ws = [...S.weeks].reverse();
-    low.push(`<div class="card"><div class="sec-title">${ms("bar_chart")}최근 8주 점검 ${info("그 주에 5가지를 모두 확인한 앱 수예요.")}</div>
-      ${ws.length ? `<div style="display:flex;align-items:flex-end;gap:8px;height:130px;padding-top:8px">${ws.map(wk => {
+    dr.push(homeDrawer("trend", "bar_chart", "최근 8주 점검", "그 주에 5가지를 모두 확인한 앱 수",
+      `<span class="chip">이번 주 ${done}개</span>`,
+      ws.length ? `<div style="display:flex;align-items:flex-end;gap:8px;height:130px;padding-top:14px">${ws.map(wk => {
         const n = Object.values(wk.apps || {}).filter(x => CHECKS.every(c => x.items?.[c[0]])).length;
         const max = Math.max(1, act.length);
         return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end">
           <span style="font-size:var(--t6);font-weight:600">${n}</span>
           <div style="width:100%;max-width:34px;height:${Math.max(4, n / max * 90)}px;background:${wk.wid === WID ? "var(--accent)" : "color-mix(in srgb,var(--accent) 45%,var(--surface2))"};border-radius:6px 6px 3px 3px"></div>
-          <span class="muted" style="font-size:11px">${esc(wk.wid.slice(6))}주</span></div>`; }).join("")}</div>` : empty("점검 기록이 쌓이면 여기에 보여요.")}</div>`);
+          <span class="muted" style="font-size:11px">${esc(wk.wid.slice(6))}주</span></div>`; }).join("")}</div>` : `<p class="muted" style="font-size:var(--t6);margin:12px 0 0">점검 기록이 쌓이면 여기에 보여요.</p>`));
   }
-  if (low.length) out += `<div class="grid g2" style="margin-top:14px">${low.join("")}</div>`;
-  if (!out) out = `<div class="card">${empty("보이는 위젯이 없어요. ⚙ 설정에서 위젯을 골라 주세요.")}</div>`;
+  if (dr.length) out += `<div class="sec-title" style="margin-top:22px">${ms("unfold_more")}자세히 보기 <span class="muted" style="font-weight:400;font-size:var(--t6)">누르면 열려요</span></div>${dr.join("")}`;
+  if (!w.todo && !w.launch && !dr.length) out += `<div class="card" style="margin-top:14px">${empty("홈에 보일 것을 ⚙ 설정에서 골라 주세요.")}</div>`;
   return out;
 }
+/* 홈 서랍 하나: 이름 옆에 지금 상태 한 줄과 칩, 열면 내용 */
+function homeDrawer(key, ic, title, state, chips, body) {
+  const k = "home_" + key;
+  return `<details class="drawer" data-key="${k}" ${S.settings.open?.[k] ? "open" : ""}>
+    <summary><span class="app-ico">${ms(ic)}</span><div style="flex:1;min-width:0"><div class="d-title">${title}</div><div class="d-state">${state}</div></div>
+      <div class="row" style="gap:6px;justify-content:flex-end">${chips}</div>${ms("expand_more").replace('class="ms"', 'class="ms chev"')}</summary>
+    <div class="d-body">${body}</div></details>`;
+}
+/* 오늘 할 일: 문제 있는 앱, 급한 것(빨강) 먼저 */
+let todoAll = false;
+function todoItems(apps) {
+  return apps.map(a => { const p = problemsOf(a); return p.length ? { a, sev: p.some(x => x[0] === "bad") ? "bad" : "warn", chips: p } : null; })
+    .filter(Boolean).sort((x, y) => (x.sev === "bad" ? 0 : 1) - (y.sev === "bad" ? 0 : 1));
+}
+function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 let launchAll = false;
 function launcher(apps) {
   const list = apps.filter(a => a.url).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
@@ -420,7 +475,11 @@ function appDrawer(a) {
       <div style="flex:1;min-width:0"><div class="d-title">${esc(a.name)}</div>
       <div class="d-state">${esc(groupOf(a))}${(a.hosting || "github") !== "github" ? " · " + esc(HOSTING[a.hosting] || "외부 사이트") : ""}${verOf(a) ? " · " + esc(verOf(a)) : ""}${agoText(a.pushedAt) ? " · " + agoText(a.pushedAt) : ""} · 이번 주 ${checkCount(a.id)}/${CHECKS.length} 확인</div></div>
       <div class="row" style="gap:6px;justify-content:flex-end">${statusChip(a)}${pingChip(a)}${errCountOf(a) ? `<span class="chip bad">오류 ${errCountOf(a)}</span>` : ""}</div>${ms("expand_more").replace('class="ms"', 'class="ms chev"')}</summary>
-    <div class="d-body"><div class="row" style="margin-top:12px">
+    <div class="d-body">${appDetail(a)}</div></details>`;
+}
+/* 앱 서랍 속 내용(앱 목록 서랍과 오른쪽 앱 서랍이 같이 씀) */
+function appDetail(a, side) {
+  return `<div class="row" style="margin-top:12px">
       ${a.url ? `<a class="btn s primary" href="${esc(a.url)}" target="_blank" rel="noopener">${ms("open_in_new")}사이트 열기</a>
         <button class="btn s" data-act="phone" data-id="${a.id}">${ms("smartphone")}휴대폰 크기로</button>` : ""}
       ${a.repo ? `<a class="btn s" href="https://github.com/${esc(S.settings.ghUser || GITHUB_USER)}/${esc(a.repo)}" target="_blank" rel="noopener">${ms("code")}저장소</a>` : ""}
@@ -431,7 +490,7 @@ function appDrawer(a) {
       <button class="btn s" data-act="edit" data-id="${a.id}">${ms("edit")}고치기</button>
       <button class="btn s" data-act="hist" data-id="${a.id}">${ms("history")}타임머신</button>
     </div>
-    <details class="d-more" data-key="more_${a.id}"><summary>${ms("expand_more")}자세히</summary>
+    <details class="d-more" data-key="${side ? "smore_" : "more_"}${a.id}" ${side ? "open" : ""}><summary>${ms("expand_more")}자세히</summary>
       <div class="list" style="margin-top:6px">
         ${kv("주소", a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.url)}</a>` : "-")}
         ${kv("올린 곳", HOSTING[a.hosting || "github"] || "외부 사이트")}
@@ -450,7 +509,7 @@ function appDrawer(a) {
         <div class="row" style="gap:6px">${a.links.map(l => `<a class="chip" href="${esc(l.url)}" target="_blank" rel="noopener">${ms("open_in_new")}${esc(l.name)}</a>`).join("")}</div>` : ""}
       ${a.memo ? `<div style="margin-top:10px;font-family:var(--font-read);line-height:1.8;white-space:pre-wrap">${esc(a.memo)}</div>` : ""}
       <div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn t danger" data-act="trash" data-id="${a.id}">${ms("delete")}휴지통으로</button></div>
-    </details></div></details>`;
+    </details>`;
 }
 const kv = (k, v) => `<div class="li"><span class="s" style="width:130px;flex:none">${k}</span><span class="t" style="word-break:break-all">${v}</span></div>`;
 function autoLine(r) {
@@ -925,7 +984,8 @@ async function drawBackups() {
 function bindCommon(root) {
   bindImgs(root);
   $$("[data-act]", root).forEach(b => b.onclick = e => { e.preventDefault(); act(b.dataset.act, b.dataset.id); });
-  $$("[data-go2]", root).forEach(b => b.onclick = () => go(b.dataset.go2));
+  $$("[data-go2]", root).forEach(b => b.onclick = () => { if (root.id === "sideBody") closeSide(); go(b.dataset.go2); });
+  $$("[data-app]", root).forEach(b => b.onclick = e => { e.preventDefault(); openAppSide(b.dataset.app); });
   $$("[data-filter]", root).forEach(b => b.onclick = () => { appFilter = b.dataset.filter; render(); });
   $$("[data-atab]", root).forEach(b => b.onclick = () => { adminTab = b.dataset.atab; render(); });
   $$("[data-ltab]", root).forEach(b => b.onclick = () => { linksTab = b.dataset.ltab; render(); });
@@ -972,6 +1032,8 @@ async function act(a, id) {
     case "syncnow": return syncGithub(false, true).catch(reportErr);
     case "fav": return updateDoc(doc(db, "apps", id), { fav: !app.fav }).then(() => toast(app.fav ? "자주 쓰는 앱에서 뺐어요." : "홈 '바로 열기' 맨 앞에 둘게요.")).catch(reportErr);
     case "launchall": launchAll = !launchAll; return render();
+    case "todoall": todoAll = !todoAll; return render();
+    case "visload": return loadVisits(true);
     case "rescan": toast("앱 정보를 다시 읽는 중…"); return scanStale(true).then(n => toast(`${n}개 앱 정보를 다시 읽었어요.`)).catch(reportErr);
     case "backupnow": return backupNow(false).catch(e => { reportErr(e); toast("백업하지 못했어요."); });
     case "addext": return editApp(null, { hosting: "external" });
@@ -1020,12 +1082,17 @@ document.addEventListener("click", () => $$(".csel-list").forEach(x => x.remove(
    설정 서랍
    ========================================================= */
 function openSide() {
+  sideApp = null; $("#side").classList.remove("wide");
+  $("#sideIco").textContent = "settings"; $("#sideTitle").textContent = "설정";
   const s = S.settings, wg = widgetsOn();
   const seg = (k, opts) => `<div class="tabs">${opts.map(([v, l, i]) => `<button data-set="${k}|${v}" class="${s[k] === v ? "on" : ""}">${i ? ms(i) : ""} ${l}</button>`).join("")}</div>`;
   $("#sideBody").innerHTML = `
     <div class="grp"><div>화면 밝기</div>${seg("theme", [["light", "밝게", "light_mode"], ["dark", "어둡게", "dark_mode"], ["system", "기기 따라", "contrast"]])}</div>
     <div class="grp"><div>글자 크기</div>${seg("fontSize", [["m", "보통"], ["l", "크게"], ["xl", "아주 크게"]])}</div>
-    <div class="grp"><div>홈 위젯</div><div class="checks" style="margin:0">${WIDGETS.map(([k, l]) => `<button class="ck ${wg[k] ? "on" : ""}" data-wg="${k}">${ms(wg[k] ? "check_circle" : "radio_button_unchecked")}${l}</button>`).join("")}</div></div>
+    <div class="grp"><div>관리</div><div class="list">
+      <button class="side-link" data-sgo="admin">${ms("shield_person")}<span class="sl-t"><b>관리자 화면</b><small>새 앱 연결 · 타임머신 · 휴지통 · 오류 알림판 · 백업</small></span>${ms("chevron_right")}</button>
+    </div></div>
+    <div class="grp"><div>홈에 보일 것</div><div class="checks" style="margin:0">${WIDGETS.map(([k, l]) => `<button class="ck ${wg[k] ? "on" : ""}" data-wg="${k}">${ms(wg[k] ? "check_circle" : "radio_button_unchecked")}${l}</button>`).join("")}</div></div>
     <div class="grp"><div>계정</div><div class="card" style="padding:12px"><div style="font-weight:600">${esc(S.user?.displayName || "")}</div><div class="muted" style="font-size:var(--t6)">${esc(S.user?.email || "")}</div>
       <p class="muted" style="font-size:var(--t6);margin:8px 0 10px">보기 설정은 이 계정에 저장돼서 다른 기기에서도 그대로 열려요.</p>
       <button class="btn s" id="btnLogout">${ms("logout")}로그아웃</button></div></div>
@@ -1033,11 +1100,156 @@ function openSide() {
   $$("[data-set]").forEach(b => b.onclick = () => { const [k, v] = b.dataset.set.split("|"); saveSettings({ [k]: v }); openSide(); render(); });
   $$("[data-wg]").forEach(b => b.onclick = () => { saveSettings({ widgets: { ...wg, [b.dataset.wg]: !wg[b.dataset.wg] } }); openSide(); render(); });
   $("#btnLogout").onclick = () => { closeSide(); signOut(auth); };
+  $$("[data-sgo]").forEach(b => b.onclick = () => { closeSide(); go(b.dataset.sgo); });
   $("#side").classList.add("on"); $("#scrim").classList.add("on");
 }
-function closeSide() { $("#side").classList.remove("on"); $("#scrim").classList.remove("on"); }
+function closeSide() { sideApp = null; $("#side").classList.remove("on", "wide"); $("#scrim").classList.remove("on"); }
 $("#btnSettings").onclick = openSide; $("#btnSideClose").onclick = closeSide; $("#scrim").onclick = closeSide;
 addEventListener("keydown", e => e.key === "Escape" && closeSide());
+
+/* =========================================================
+   앱 서랍 (오른쪽) — 홈·찾기·접속 수에서 앱을 누르면 열림
+   ========================================================= */
+let sideApp = null;
+function openAppSide(id) {
+  const a = S.apps.find(x => x.id === id); if (!a) return;
+  sideApp = id;
+  $("#sideIco").textContent = "apps"; $("#sideTitle").textContent = "앱 상태";
+  drawAppSide(a);
+  $("#sideBody").scrollTop = 0;
+  $("#side").classList.add("on", "wide"); $("#scrim").classList.add("on");
+}
+function drawAppSide(a) {
+  const body = $("#sideBody"), top = body.scrollTop;
+  const p = problemsOf(a), it = appCheck(a.id), n = checkCount(a.id);
+  const opens = appReports(a).filter(r => r.type === "open" && r.msg !== "page");
+  const today = opens.filter(r => toDate(r.at) >= startOfToday()).length;
+  body.innerHTML = `<div class="side-app">
+    <div class="row" style="gap:12px;flex-wrap:nowrap">${appIco(a, "lg")}
+      <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:var(--t3);line-height:1.3">${esc(a.name)}</div>
+      <div class="muted" style="font-size:var(--t6)">${esc(groupOf(a))}${verOf(a) ? " · " + esc(verOf(a)) : ""}${agoText(a.pushedAt) ? " · " + agoText(a.pushedAt) : ""}</div></div></div>
+    <div class="row" style="gap:6px;margin-top:12px">${statusChip(a)}${pingChip(a)}${p.length ? p.filter(x => x[1] !== "응답 없음").map(x => `<span class="chip ${x[0]}">${esc(x[1])}</span>`).join("") : `<span class="chip ok">${ms("check_circle")}문제 없음</span>`}</div>
+    <div class="side-nums">
+      <div><b>${today}</b><small>오늘 접속</small></div>
+      <div><b>${opens.length}</b><small>최근 7일 접속</small></div>
+      <div><b>${n}/${CHECKS.length}</b><small>이번 주 점검</small></div>
+    </div>
+    <div class="sec-title" style="font-size:var(--t5);margin:16px 0 8px">${ms("fact_check")}이번 주 점검 ${info("누르면 바로 체크돼요. 5가지를 모두 확인하면 완료예요.")}</div>
+    <div class="checks">${CHECKS.map(c => `<button class="ck ${it[c[0]] ? "on" : ""}" data-ck="${a.id}|${c[0]}" aria-pressed="${!!it[c[0]]}">${ms(it[c[0]] ? "check_circle" : c[2])}${c[1]}</button>`).join("")}</div>
+    ${autoOf(a) ? `<div style="margin-top:4px">${autoLine(autoOf(a))}</div>` : ""}
+    <div class="sec-title" style="font-size:var(--t5);margin:16px 0 0">${ms("bolt")}할 일</div>
+    ${appDetail(a, true)}</div>`;
+  bindCommon(body);
+  body.scrollTop = top;
+}
+
+/* =========================================================
+   접속 수 — 앱마다 오늘·7일·30일·지금까지, 서랍을 열면 화면별
+   (연결 코드 connect.js가 보내는 '열림'을 셈. 같은 기기에서 하루에 여러 번 열어도 한 번)
+   ========================================================= */
+const V = { at: 0, loading: false, rows: [], total: {}, err: "" };
+const visKey = r => String(r.app || "").toLowerCase();
+async function loadVisits(force) {
+  if (V.loading || (!force && V.at && Date.now() - V.at < 10 * 60000)) return;
+  V.loading = true; V.err = ""; if (S.view === "visits") rerender();
+  try {
+    const since = Timestamp.fromMillis(Date.now() - 30 * 86400000);
+    const qs = await getDocs(query(collection(db, "reports"), where("at", ">=", since), orderBy("at", "desc"), limit(5000)));
+    V.rows = qs.docs.map(d => d.data()).filter(r => r.type === "open");
+    // 지금까지 전체: 앱마다 '열림' 수만 세어 옴(기록을 다 내려받지 않음)
+    const names = new Set(V.rows.map(r => String(r.app || "")));
+    liveApps().forEach(a => { if (a.repo) names.add(a.repo); names.add(appKey(a)); });
+    const tot = {};
+    await Promise.all([...names].filter(Boolean).map(async nm => {
+      try {
+        const c = await getCountFromServer(query(collection(db, "reports"), where("app", "==", nm), where("type", "==", "open"), where("msg", "==", "")));
+        const k = nm.toLowerCase(); tot[k] = (tot[k] || 0) + c.data().count;
+      } catch (e) { /* 셀 수 없으면 30일 숫자로 보여 줌 */ }
+    }));
+    V.total = tot; V.at = Date.now();
+  } catch (e) { V.err = "접속 기록을 불러오지 못했어요."; reportErr(e); }
+  V.loading = false; if (S.view === "visits") rerender();
+}
+/* 화면 이름: 저장소 이름·index.html을 떼고 보기 좋게 */
+function pageName(a, page) {
+  let s = String(page || "/").replace(/index\.html(?=$|#)/, "");
+  if (a?.repo) { const r = "/" + a.repo.toLowerCase(); if (s.toLowerCase().startsWith(r)) s = s.slice(r.length); }
+  if (!s || s === "/") return "첫 화면";
+  if (s.startsWith("/#")) return "첫 화면 " + s.slice(1);
+  return s.replace(/^\//, "");
+}
+/* 최근 n일 하루 막대 */
+function dayBars(rows, days = 14, h = 90) {
+  const d0 = startOfToday().getTime() + 86400000, cnt = Array(days).fill(0);
+  rows.forEach(r => { const t = toDate(r.at)?.getTime(); if (!t) return; const k = Math.floor((d0 - 1 - t) / 86400000); if (k >= 0 && k < days) cnt[days - 1 - k]++; });
+  const max = Math.max(1, ...cnt);
+  return `<div class="dbars" style="height:${h + 34}px">${cnt.map((n, i) => { const d = new Date(d0 - (days - i) * 86400000);
+    return `<div><span>${n || ""}</span><i style="height:${Math.max(3, n / max * h)}px" class="${i === days - 1 ? "now" : ""}"></i><small>${d.getDate()}</small></div>`; }).join("")}</div>`;
+}
+function viewVisits() {
+  if (!V.at && !V.loading && !V.err) setTimeout(() => loadVisits(), 0);
+  const apps = liveApps(), d0 = startOfToday(), w7 = Date.now() - 7 * 86400000;
+  const byApp = new Map();
+  V.rows.forEach(r => { const k = visKey(r); if (!byApp.has(k)) byApp.set(k, []); byApp.get(k).push(r); });
+  const stats = apps.map(a => {
+    const rs = byApp.get(appKey(a)) || [], op = rs.filter(r => r.msg !== "page");
+    return { a, rs, op, today: op.filter(r => toDate(r.at) >= d0).length, d7: op.filter(r => toDate(r.at) >= w7).length, d30: op.length, total: V.total[appKey(a)] };
+  });
+  const used = stats.filter(x => x.d30 || x.total).sort((x, y) => y.d30 - x.d30 || (y.total || 0) - (x.total || 0));
+  const quiet = stats.filter(x => !x.d30 && !x.total);
+  const allOp = V.rows.filter(r => r.msg !== "page");
+  const sum = k => stats.reduce((t, x) => t + (x[k] || 0), 0);
+  const hasTotal = Object.keys(V.total).length > 0;
+  const max30 = Math.max(1, ...used.map(x => x.d30));
+  const loading = V.loading && !V.at;
+
+  const head = `<div class="row" style="margin-bottom:14px">
+    <span class="muted" style="font-size:var(--t6)">${V.loading ? "불러오는 중…" : V.at ? `불러온 때: ${fmtTime(V.at)}` : ""} ${info("앱에 연결 코드를 넣으면 접속이 쌓여요. 같은 기기에서 하루에 여러 번 열어도 한 번으로 셉니다. 화면별 숫자는 화면마다 하루 한 번씩 셉니다.")}</span>
+    <span class="spacer"></span><button class="btn s" data-act="visload" ${V.loading ? "disabled" : ""}>${ms("refresh")}새로 불러오기</button></div>`;
+  if (V.err && !V.at) return head + `<div class="card">${empty(V.err)}</div>`;
+  if (loading) return head + `<div class="card">${empty("접속 기록을 불러오는 중이에요…")}</div>`;
+
+  let out = head + `<div class="grid g4">
+    ${stat("today", "오늘", sum("today"), "오늘 열린 횟수")}
+    ${stat("date_range", "최근 7일", sum("d7"), "하루 한 번씩 셈")}
+    ${stat("calendar_month", "최근 30일", sum("d30"), `${used.length}개 앱에서`)}
+    ${stat("all_inclusive", "지금까지 전체", hasTotal ? sum("total") : "-", "연결 코드를 넣은 뒤부터")}</div>
+  <div class="card" style="margin-top:14px"><div class="sec-title">${ms("bar_chart")}최근 14일 전체 접속</div>${dayBars(allOp)}</div>
+  <div class="sec-title" style="margin-top:22px">${ms("leaderboard")}앱별 접속 수 <span class="muted" style="font-weight:400;font-size:var(--t6)">많은 순 · 누르면 화면별 숫자</span></div>`;
+  out += used.length ? used.map(x => visDrawer(x, max30)).join("")
+    : `<div class="card">${empty("아직 들어온 접속 기록이 없어요. 앱에 연결 코드를 넣으면 여기에 쌓여요.")}</div>`;
+  if (quiet.length) {
+    const k = "vis_quiet";
+    out += `<details class="drawer" data-key="${k}" style="margin-top:14px" ${S.settings.open?.[k] ? "open" : ""}>
+      <summary><span class="app-ico">${ms("link_off")}</span><div style="flex:1;min-width:0"><div class="d-title">접속 기록이 없는 앱</div>
+        <div class="d-state">연결 코드를 아직 안 넣었거나 최근 30일 동안 아무도 열지 않음</div></div>
+        <div class="row" style="gap:6px;justify-content:flex-end"><span class="chip">${quiet.length}개</span></div>${ms("expand_more").replace('class="ms"', 'class="ms chev"')}</summary>
+      <div class="d-body"><p class="muted" style="font-size:var(--t6);margin:12px 0 4px">각 앱의 index.html 맨 아래(&lt;/body&gt; 바로 앞)에 한 줄을 넣으면 접속을 셀 수 있어요.</p>
+        <div class="list">${quiet.map(x => { const line = `<script src="${SITE}connect.js" data-app="${x.a.repo || appKey(x.a)}" defer></script>`;
+          return `<div class="li">${appIco(x.a)}<div style="flex:1;min-width:0"><div class="t">${esc(x.a.name)}</div><div class="s">${x.a.scan?.connected ? "연결 코드 넣음 · 최근 30일 접속 없음" : "연결 코드 아직 안 넣음"}</div></div>
+            ${x.a.scan?.connected ? "" : `<button class="btn s" data-copy="${esc(line)}">${ms("content_copy")}연결 코드 복사</button>`}</div>`; }).join("")}</div></div></details>`;
+  }
+  return out;
+}
+function visDrawer(x, max30) {
+  const a = x.a, k = "vis_" + a.id;
+  const pages = new Map();
+  x.rs.forEach(r => { const nm = pageName(a, r.page); pages.set(nm, (pages.get(nm) || 0) + 1); });
+  const pl = [...pages].sort((p, q) => q[1] - p[1]), pmax = pl[0]?.[1] || 1;
+  return `<details class="drawer vis" data-key="${k}" ${S.settings.open?.[k] ? "open" : ""}>
+    <summary>${appIco(a)}<div style="flex:1;min-width:0"><div class="d-title">${esc(a.name)}</div>
+      <div class="vbar"><i style="width:${x.d30 / max30 * 100}%"></i></div>
+      <div class="d-state">오늘 ${x.today} · 7일 ${x.d7} · 30일 ${x.d30}</div></div>
+      <div class="vnum"><b>${x.total ?? x.d30}</b><small>${x.total != null ? "지금까지" : "30일"}</small></div>${ms("expand_more").replace('class="ms"', 'class="ms chev"')}</summary>
+    <div class="d-body">
+      <div class="sec-title" style="font-size:var(--t5);margin:14px 0 8px">${ms("web")}화면별 접속 <span class="muted" style="font-weight:400;font-size:var(--t6)">최근 30일</span></div>
+      ${pl.length ? `<div class="bars">${pl.slice(0, 12).map(([nm, n]) => `<div><div class="bl"><span style="word-break:break-all">${esc(nm)}</span><span>${n}</span></div><div class="bar"><i style="width:${n / pmax * 100}%"></i></div></div>`).join("")}</div>
+        ${pl.length > 12 ? `<p class="muted" style="font-size:var(--t6);margin:6px 0 0">그 밖에 화면 ${pl.length - 12}개</p>` : ""}` : `<p class="muted" style="font-size:var(--t6);margin:0">최근 30일 기록이 없어요.</p>`}
+      <div class="sec-title" style="font-size:var(--t5);margin:16px 0 4px">${ms("bar_chart")}최근 14일</div>${dayBars(x.op, 14, 60)}
+      <div class="row" style="margin-top:10px">${a.url ? `<a class="btn s primary" href="${esc(a.url)}" target="_blank" rel="noopener">${ms("open_in_new")}사이트 열기</a>` : ""}
+        <button class="btn s" data-app="${a.id}">${ms("info")}앱 상태</button></div>
+    </div></details>`;
+}
 
 /* =========================================================
    빠른 찾기 ( / 또는 Ctrl·⌘+K )
@@ -1061,8 +1273,7 @@ function openFind() {
       ${r.url ? `<a class="btn s primary" href="${esc(r.url)}" target="_blank" rel="noopener" data-fopen>${ms("open_in_new")}열기</a>` : ""}</div>`).join("") : `<p class="muted" style="margin:8px 0">찾는 앱이 없어요.</p>`;
     bindImgs($("#findList"));
     $$("[data-fapp]").forEach(b => b.onclick = () => {
-      const a = S.apps.find(x => x.id === b.dataset.fapp); $("#dlg").close();
-      appFilter = "all"; appSearch = a.name; keepOpen["app_" + a.id] = true; go("apps");
+      $("#dlg").close(); openAppSide(b.dataset.fapp);
     });
   };
   $("#findQ").oninput = draw;
