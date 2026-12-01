@@ -1,4 +1,4 @@
-# 현우의 관제탑 (v3)
+# 현우의 관제탑 (v4)
 
 내가 만든 앱들을 한곳에서 살피는 관제탑이에요.
 
@@ -18,5 +18,6 @@
 ## 파일
 - `index.html` 화면 틀 · `style.css` 공통 디자인 규격 · `app.js` 동작
 - `firebase-config.js` Firebase 연결 값 · `firestore.rules` 보안 규칙(콘솔에 붙여 넣는 원본)
+- `catalog.js` 앱 이름표(한글 이름·묶음, GitHub 밖 사이트 목록)
 - `connect.js` 다른 앱에 넣는 연결 코드 · `tools/check.mjs` + `.github/workflows/weekly-check.yml` 매주 월요일 자동 점검 · `checks/` 자동 점검 결과
 - `sw.js` 홈 화면 설치용 · 고칠 때마다 `CACHE` 숫자를 올려 주세요

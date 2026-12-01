@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- =========================================================
-     현우의 관제탑  index.html  v3  (2026-12-01)
+     현우의 관제탑  index.html  v4  (2026-12-01)
+     - v4: 빠른 찾기 단추, style.css?v=4 · app.js?v=4 (앱 정보 자동 채우기·바로 열기·지금 볼 것)
      - v3.1: app.js?v=3.1 (밝게 설정이 되돌아가던 것 고친 판)
      - v3: 주소록 메뉴 추가, 처음 보는 기기는 밝은 화면, app.js?v=3
      - v2: style.css?v=2 로 바꿈(휴대폰 화면 고침 반영)
@@ -23,7 +24,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block" rel="stylesheet">
 <link href="https://hangeul.pstatic.net/hangeul_static/css/maru-buri.css" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script>
   /* 테마·글자 크기를 그리기 전에 먼저 적용 (깜빡임 방지) */
   (function(){try{var s=JSON.parse(localStorage.getItem('hc_settings')||'{}');var t=s.theme||'light';
@@ -64,6 +65,7 @@
   <main>
     <header class="head">
       <h2 id="headTitle"><span class="ms">space_dashboard</span>홈</h2>
+      <button class="btn find-btn" id="btnFind" aria-label="빠른 찾기"><span class="ms">search</span><span class="lbl">찾기</span><kbd>/</kbd></button>
       <button class="btn icon" id="btnSettings" aria-label="설정"><span class="ms">settings</span></button>
     </header>
     <div class="content" id="view"></div>
@@ -87,7 +89,7 @@
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
 
-<script type="module" src="app.js?v=3.1"></script>
+<script type="module" src="app.js?v=4"></script>
 <script>
   if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js');});}
 </script>

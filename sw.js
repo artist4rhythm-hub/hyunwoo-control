@@ -1,5 +1,6 @@
 /* =========================================================
-   관제탑 서비스 워커  v3  (2026-12-01)
+   관제탑 서비스 워커  v4  (2026-12-01)
+   - v4: 새 버전 파일 이름, catalog.js 보관. 관제탑 폴더 밖(다른 앱 사이트)을 읽는 요청은 건드리지 않음
    - v3.1: app.js?v=3.1 로 바꿈
    - v3: 새 버전 파일 이름으로 바꿈, 자동 점검 결과(checks/)는 보관하지 않음
    - v2: 디자인 파일(style.css) 새 버전을 받도록 숫자 올림
@@ -7,8 +8,8 @@
          자료는 Firebase가 실시간으로 가져오므로 보관하지 않음.
    - 파일을 고치면 CACHE 이름의 숫자를 올려 주세요.
    ========================================================= */
-const CACHE = "hc-v3.1";
-const SHELL = ["./", "index.html", "style.css?v=3", "app.js?v=3.1", "firebase-config.js", "icon.svg", "icon-192.png", "manifest.webmanifest"];
+const CACHE = "hc-v4";
+const SHELL = ["./", "index.html", "style.css?v=4", "app.js?v=4", "firebase-config.js", "catalog.js", "icon.svg", "icon-192.png", "manifest.webmanifest"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
@@ -16,7 +17,8 @@ self.addEventListener("activate", e => {
 });
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.includes("/checks/")) return;
+  const scope = new URL(self.registration.scope).pathname;
+  if (e.request.method !== "GET" || u.origin !== location.origin || !u.pathname.startsWith(scope) || u.pathname.includes("/checks/")) return;
   // 새 버전을 먼저 받고, 안 되면 보관본
   e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return r; })
     .catch(() => caches.match(e.request).then(r => r || caches.match("index.html"))));
