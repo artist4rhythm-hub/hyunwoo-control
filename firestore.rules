@@ -1,0 +1,50 @@
+// =========================================================
+// 현우의 관제탑 Firestore 보안 규칙  v1  (2026-12-01)
+// - v1: 처음 만듦. 주인 계정(artist4rhythm@gmail.com)만 읽고 쓸 수 있음.
+//       오류 알림판(errors)은 로그인한 화면이 오류 한 줄만 남길 수 있고,
+//       읽기·지우기는 주인만.
+// =========================================================
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email == 'artist4rhythm@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    // 앱 목록 + 앱마다 타임머신(최근 15개)
+    match /apps/{appId} {
+      allow read, write: if isOwner();
+      match /history/{historyId} {
+        allow read, write: if isOwner();
+      }
+    }
+
+    // 주간 점검 (문서 이름: 2026-W49 같은 주 번호)
+    match /weeks/{weekId} {
+      allow read, write: if isOwner();
+    }
+
+    // 보기 설정 (테마·글자 크기·위젯·접어 둔 서랍) — 본인 것만
+    match /settings/{uid} {
+      allow read, write: if isOwner() && request.auth.uid == uid;
+    }
+
+    // 오류 알림판
+    match /errors/{errorId} {
+      allow read, delete: if isOwner();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['msg', 'src', 'line', 'page', 'ua', 'ver', 'at'])
+        && request.resource.data.msg is string
+        && request.resource.data.msg.size() <= 300;
+      allow update: if false;
+    }
+
+    // 그 밖의 모든 곳은 막기
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

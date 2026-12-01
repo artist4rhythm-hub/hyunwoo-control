@@ -1,0 +1,20 @@
+/* =========================================================
+   관제탑 서비스 워커  v1  (2026-12-01)
+   - v1: 처음 만듦. 앱 껍데기만 보관(오프라인에서도 화면은 열림).
+         자료는 Firebase가 실시간으로 가져오므로 보관하지 않음.
+   - 파일을 고치면 CACHE 이름의 숫자를 올려 주세요.
+   ========================================================= */
+const CACHE = "hc-v1";
+const SHELL = ["./", "index.html", "style.css?v=1", "app.js?v=1", "firebase-config.js", "icon.svg", "icon-192.png", "manifest.webmanifest"];
+
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener("activate", e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener("fetch", e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== "GET" || u.origin !== location.origin) return;
+  // 새 버전을 먼저 받고, 안 되면 보관본
+  e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return r; })
+    .catch(() => caches.match(e.request).then(r => r || caches.match("index.html"))));
+});
