@@ -1,5 +1,7 @@
 // =========================================================
-// 현우의 관제탑 Firestore 보안 규칙  v1  (2026-12-01)
+// 현우의 관제탑 Firestore 보안 규칙  v2  (2026-12-01)
+// - v2: 자동 백업(backups), 자동 점검용 주소 목록(public, 누구나 읽기),
+//       연결 코드 보고(reports, 누구나 한 줄 남기기·주인만 읽기) 추가
 // - v1: 처음 만듦. 주인 계정(artist4rhythm@gmail.com)만 읽고 쓸 수 있음.
 //       오류 알림판(errors)은 로그인한 화면이 오류 한 줄만 남길 수 있고,
 //       읽기·지우기는 주인만.
@@ -39,6 +41,31 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['msg', 'src', 'line', 'page', 'ua', 'ver', 'at'])
         && request.resource.data.msg is string
         && request.resource.data.msg.size() <= 300;
+      allow update: if false;
+    }
+
+    // 자동 백업 (최근 8개)
+    match /backups/{backupId} {
+      allow read, write: if isOwner();
+    }
+
+    // 자동 점검이 읽는 주소 목록 — 앱 이름·주소만 들어 있음
+    match /public/{docId} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    // 연결 코드(connect.js)가 보내는 '열림'·'오류' 한 줄
+    match /reports/{reportId} {
+      allow read, delete: if isOwner();
+      allow create: if request.resource.data.keys().hasOnly(['app', 'type', 'msg', 'page', 'ua', 'at'])
+        && request.resource.data.app is string && request.resource.data.app.size() <= 60
+        && request.resource.data.type in ['open', 'error']
+        && request.resource.data.msg is string && request.resource.data.msg.size() <= 300
+        && request.resource.data.page is string && request.resource.data.page.size() <= 120
+        && request.resource.data.ua is string && request.resource.data.ua.size() <= 160
+        && request.resource.data.at is timestamp
+        && request.resource.data.at < request.time + duration.value(10, 'm');
       allow update: if false;
     }
 

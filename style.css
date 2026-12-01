@@ -1,3 +1,4 @@
+/* v3 (2026-12-01): 주소록 칩 링크 밑줄 없앰, 목록 단추 줄어들지 않게 — 맨 아래 v3 부분 */
 /* v2 (2026-12-01): 좁은 화면(휴대폰)에서 앱 서랍·탭·찾기 칸·점검 링이 깨지던 것 고침 — 맨 아래 'v2 좁은 화면' 부분 */
 /* =========================================================
    관제탑 공통 디자인 규격  v1  (2026-12-01)
@@ -259,3 +260,8 @@ pre.code{background:var(--surface2);border:1px solid var(--line);border-radius:1
   .row:has(>.ring)>.bars{flex-basis:100%}
   .tabs button{padding:0 12px}
 }
+
+/* ---------- v3 ---------- */
+a.chip{text-decoration:none}
+a.chip:hover{filter:brightness(.97)}
+.li .btn.icon.s{flex:none}

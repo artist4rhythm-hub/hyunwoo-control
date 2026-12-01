@@ -7,16 +7,26 @@
      · 주간 점검: 앱마다 5가지 확인 + 메모, 진행 막대
      · 관리자: 타임머신(앱마다 최근 15개), 휴지통, 오류 알림판, GitHub 불러오기, 백업 내려받기
      · 보기 설정(테마·큰 글자·위젯·접어 둔 서랍)은 계정에 저장 → 다른 기기에서도 그대로
+   - v3 (2026-12-01)
+     · '자세히'가 열리자마자 닫히던 것 고침(화면을 다시 그려도 열어 둔 서랍 유지)
+     · 처음 보는 기기는 밝은 화면으로 시작
+     · 새 앱 자동 등록: GitHub에 사이트가 생기면 관제탑을 열 때 알아서 목록에 넣음
+     · 연결 코드(connect.js): 앱에 한 줄 넣으면 실제 접속·오류가 관제탑으로 들어옴
+     · 주소록: 사이트 주소(외부 사이트 포함) + 앱마다 연결한 외부 링크 모음
+     · 자동 점검 결과(매주 월요일, GitHub Actions)를 주간 점검에 자동으로 체크
+     · 자동 백업: 일주일에 한 번 관제탑 안에 백업(최근 8개), 되돌리기 가능
    ========================================================= */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDocs,
-  query, orderBy, limit, serverTimestamp, writeBatch }
+  query, orderBy, limit, where, serverTimestamp, writeBatch, Timestamp }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig, OWNER_EMAIL, GITHUB_USER } from "./firebase-config.js";
 
-const APP_VER = "v1";
+const APP_VER = "v3";
+const SITE = "https://artist4rhythm-hub.github.io/hyunwoo-control/";
+const REPO = "artist4rhythm-hub/hyunwoo-control";
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
 const db = getFirestore(fb);
@@ -37,11 +47,14 @@ const WIDGETS = [
   ["summary", "요약 카드"], ["week", "이번 주 점검"], ["ping", "접속 상태"],
   ["stale", "아직 안 본 앱"], ["groups", "묶음별 현황"], ["trend", "최근 8주 점검"],
 ];
-const DEFAULT_SETTINGS = { theme: "system", fontSize: "m", widgets: Object.fromEntries(WIDGETS.map(w => [w[0], true])),
-  open: {}, ghUser: GITHUB_USER };
+const HOSTING = { github: "GitHub Pages", external: "외부 사이트" };
+const DEFAULT_SETTINGS = { theme: "light", fontSize: "m", widgets: Object.fromEntries(WIDGETS.map(w => [w[0], true])),
+  open: {}, ghUser: GITHUB_USER, autoImport: true, ignoredRepos: [], lastGhSync: 0, lastBackup: 0 };
 
 /* ---------- 상태 ---------- */
-const S = { user: null, apps: [], week: {}, weeks: [], errors: [], settings: loadLocalSettings(), view: "home", unsub: [] };
+const S = { user: null, apps: [], week: {}, weeks: [], errors: [], reports: [], auto: null, settings: loadLocalSettings(), view: "home", unsub: [] };
+const keepOpen = {};   // 화면을 다시 그려도 열어 둔 서랍 유지
+let startedUp = false;
 
 /* ---------- 작은 도구 ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -135,17 +148,34 @@ function show(which) { $("#login").classList.toggle("hidden", which !== "login")
 /* =========================================================
    실시간 자료 받기
    ========================================================= */
-let _rt;
-function rerender() { clearTimeout(_rt); _rt = setTimeout(() => { if (!document.querySelector("dialog[open]")) render(); }, 60); }
+/* 실시간 자료가 바뀌면 화면을 다시 그림.
+   단, 창이 열려 있거나 글을 쓰는 중이면 다 쓸 때까지 기다림(입력이 지워지거나 서랍이 닫히지 않게) */
+let _rt, _waiting = false;
+function busy() {
+  if (document.querySelector("dialog[open]")) return true;
+  const f = document.activeElement;
+  return !!(f && $("#view").contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName));
+}
+function rerender() {
+  clearTimeout(_rt);
+  _rt = setTimeout(() => { if (busy()) { _waiting = true; return; } _waiting = false; render(); }, 80);
+}
+document.addEventListener("focusout", () => setTimeout(() => { if (_waiting && !busy()) { _waiting = false; render(); } }, 150));
 function listen() {
   const u = S.user.uid;
   S.unsub.push(onSnapshot(doc(db, "settings", u), d => {
-    if (d.exists()) { const { updatedAt, ...rest } = d.data(); S.settings = { ...DEFAULT_SETTINGS, ...rest }; applySettings(); rerender(); }
+    // 내가 방금 바꾼 설정이 되돌아온 것이면 다시 그리지 않음(열어 둔 서랍이 닫히지 않게)
+    if (d.exists() && !d.metadata.hasPendingWrites) { const { updatedAt, ...rest } = d.data(); S.settings = { ...DEFAULT_SETTINGS, ...rest }; applySettings(); rerender(); }
   }, reportErr));
   S.unsub.push(onSnapshot(collection(db, "apps"), qs => {
     S.apps = qs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || String(a.name).localeCompare(b.name, "ko"));
     rerender();
+    if (!startedUp && !qs.metadata.fromCache) { startedUp = true; setTimeout(startup, 300); }
   }, reportErr));
+  const since = Timestamp.fromMillis(Date.now() - 7 * 86400000);
+  S.unsub.push(onSnapshot(query(collection(db, "reports"), where("at", ">=", since), orderBy("at", "desc"), limit(1000)), qs => {
+    S.reports = qs.docs.map(d => ({ id: d.id, ...d.data() })); rerender();
+  }, () => {}));
   S.unsub.push(onSnapshot(doc(db, "weeks", WID), d => { S.week = d.exists() ? (d.data().apps || {}) : {}; rerender(); }, reportErr));
   S.unsub.push(onSnapshot(query(collection(db, "weeks"), orderBy("wid", "desc"), limit(8)), qs => { S.weeks = qs.docs.map(d => d.data()); rerender(); }, reportErr));
   S.unsub.push(onSnapshot(query(collection(db, "errors"), orderBy("at", "desc"), limit(100)), qs => {
@@ -156,7 +186,7 @@ function listen() {
 /* =========================================================
    화면 이동
    ========================================================= */
-const TITLES = { home: ["space_dashboard", "홈"], apps: ["apps", "앱 목록"], check: ["fact_check", "주간 점검"], admin: ["shield_person", "관리자"] };
+const TITLES = { home: ["space_dashboard", "홈"], apps: ["apps", "앱 목록"], check: ["fact_check", "주간 점검"], links: ["link", "주소록"], admin: ["shield_person", "관리자"] };
 function go(v) {
   if (!TITLES[v]) v = "home";
   S.view = v; history.replaceState(null, "", "#" + v);
@@ -168,8 +198,10 @@ $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
 function render(anim) {
   if (!S.user) return;
   const el = $("#view");
-  const html = { home: viewHome, apps: viewApps, check: viewCheck, admin: viewAdmin }[S.view]();
+  $$("details[data-key]", el).forEach(d => keepOpen[d.dataset.key] = d.open);
+  const html = { home: viewHome, apps: viewApps, check: viewCheck, links: viewLinks, admin: viewAdmin }[S.view]();
   el.innerHTML = `<div class="${anim ? "view" : ""}">${html}</div>`;
+  $$("details[data-key]", el).forEach(d => { if (d.dataset.key in keepOpen) d.open = keepOpen[d.dataset.key]; });
   bindCommon(el);
 }
 
@@ -185,6 +217,23 @@ function pingChip(a) {
   return a.ping.ok ? `<span class="chip ok"><span class="dot"></span>응답 ${a.ping.ms}ms</span>` : `<span class="chip bad"><span class="dot"></span>응답 없음</span>`;
 }
 const statusChip = a => { const s = STATUS[a.status] || STATUS.dev; return `<span class="chip ${s[1]}">${s[0]}</span>`; };
+const appKey = a => String(a.repo || a.name || "").toLowerCase();
+function appReports(a) { const k = appKey(a); return S.reports.filter(r => String(r.app || "").toLowerCase() === k); }
+function lastOpen(a) { return appReports(a).find(r => r.type === "open")?.at; }
+const errCountOf = a => appReports(a).filter(r => r.type === "error").length;
+function autoOf(a) {
+  if (!S.auto?.results || !a.url) return null;
+  const u = a.url.replace(/\/+$/, "");
+  return S.auto.results.find(r => r.url.replace(/\/+$/, "") === u || (a.repo && r.repo === a.repo)) || null;
+}
+function parseLinks(txt) {
+  return String(txt || "").split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+    const i = l.lastIndexOf("|"); const name = i > 0 ? l.slice(0, i).trim() : ""; const url = (i > 0 ? l.slice(i + 1) : l).trim();
+    return { name: name || url.replace(/^https?:\/\//, "").split("/")[0], url };
+  }).filter(x => /^https?:\/\//.test(x.url));
+}
+const linksText = links => (links || []).map(x => `${x.name} | ${x.url}`).join("\n");
+function copyText(t) { navigator.clipboard.writeText(t).then(() => toast("복사했어요."), () => toast("복사하지 못했어요.")); }
 
 /* =========================================================
    홈
@@ -271,7 +320,6 @@ let appFilter = "all", appSearch = "";
 function viewApps() {
   let list = liveApps();
   if (appFilter !== "all") list = list.filter(a => (a.group || "기타") === appFilter);
-  if (appSearch) list = list.filter(a => (a.name + a.repo + a.url + a.memo).toLowerCase().includes(appSearch.toLowerCase()));
   return `<div class="row" style="margin-bottom:14px">
     <div class="tabs" role="tablist">${["all", ...GROUPS].map(g => `<button data-filter="${g}" class="${appFilter === g ? "on" : ""}">${g === "all" ? "전체" : g}</button>`).join("")}</div>
     <span class="spacer"></span>
@@ -284,11 +332,13 @@ function viewApps() {
 }
 function appDrawer(a) {
   const key = "app_" + a.id, open = S.settings.open?.[key];
-  return `<details class="drawer" data-key="${key}" ${open ? "open" : ""}>
+  const q = [a.name, a.repo, a.url, a.memo, a.firebaseProject].join(" ").toLowerCase();
+  const hide = appSearch && !q.includes(appSearch.toLowerCase());
+  return `<details class="drawer" data-key="${key}" data-q="${esc(q)}" ${open ? "open" : ""} ${hide ? 'style="display:none"' : ""}>
     <summary><div class="app-ico">${ms(a.icon || "apps")}</div>
       <div style="flex:1;min-width:0"><div class="d-title">${esc(a.name)}</div>
-      <div class="d-state">${esc(a.group || "기타")}${a.version ? " · " + esc(a.version) : ""} · 이번 주 ${checkCount(a.id)}/${CHECKS.length} 확인</div></div>
-      <div class="row" style="gap:6px;justify-content:flex-end">${statusChip(a)}${pingChip(a)}</div>${ms("expand_more").replace('class="ms"', 'class="ms chev"')}</summary>
+      <div class="d-state">${esc(a.group || "기타")}${a.hosting === "external" ? " · 외부 사이트" : ""}${a.version ? " · " + esc(a.version) : ""} · 이번 주 ${checkCount(a.id)}/${CHECKS.length} 확인</div></div>
+      <div class="row" style="gap:6px;justify-content:flex-end">${statusChip(a)}${pingChip(a)}${errCountOf(a) ? `<span class="chip bad">오류 ${errCountOf(a)}</span>` : ""}</div>${ms("expand_more").replace('class="ms"', 'class="ms chev"')}</summary>
     <div class="d-body"><div class="row" style="margin-top:12px">
       ${a.url ? `<a class="btn s primary" href="${esc(a.url)}" target="_blank" rel="noopener">${ms("open_in_new")}사이트 열기</a>
         <button class="btn s" data-act="phone" data-id="${a.id}">${ms("smartphone")}휴대폰 크기로</button>` : ""}
@@ -299,32 +349,49 @@ function appDrawer(a) {
       <button class="btn s" data-act="edit" data-id="${a.id}">${ms("edit")}고치기</button>
       <button class="btn s" data-act="hist" data-id="${a.id}">${ms("history")}타임머신</button>
     </div>
-    <details class="d-more"><summary>${ms("expand_more")}자세히</summary>
+    <details class="d-more" data-key="more_${a.id}"><summary>${ms("expand_more")}자세히</summary>
       <div class="list" style="margin-top:6px">
         ${kv("주소", a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.url)}</a>` : "-")}
+        ${kv("올린 곳", HOSTING[a.hosting || "github"])}
         ${kv("저장소", esc(a.repo || "-"))}${kv("Firebase 프로젝트", esc(a.firebaseProject || "-"))}
-        ${kv("마지막 접속 확인", a.ping ? fmtTime(a.ping.at) : "-")}${kv("마지막 고침", fmtTime(a.updatedAt))}
+        ${kv("마지막 접속 확인", a.ping ? fmtTime(a.ping.at) : "-")}
+        ${kv(`실제 사용 ${info("앱에 연결 코드를 넣으면, 사람들이 실제로 연 때와 화면에서 난 오류가 여기로 들어와요.")}`, lastOpen(a) ? `${fmtTime(lastOpen(a))} · 최근 7일 오류 ${errCountOf(a)}개` : `<span class="muted">연결 코드를 넣으면 보여요</span>`)}
+        ${autoOf(a) ? kv("자동 점검", autoLine(autoOf(a))) : ""}
+        ${kv("마지막 고침", fmtTime(a.updatedAt))}
       </div>
+      ${(a.links || []).length ? `<div class="sec-title" style="margin:12px 0 4px;font-size:var(--t5)">${ms("link")}관련 링크</div>
+        <div class="row" style="gap:6px">${a.links.map(l => `<a class="chip" href="${esc(l.url)}" target="_blank" rel="noopener">${ms("open_in_new")}${esc(l.name)}</a>`).join("")}</div>` : ""}
       ${a.memo ? `<div style="margin-top:10px;font-family:var(--font-read);line-height:1.8;white-space:pre-wrap">${esc(a.memo)}</div>` : ""}
       <div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn t danger" data-act="trash" data-id="${a.id}">${ms("delete")}휴지통으로</button></div>
     </details></div></details>`;
 }
 const kv = (k, v) => `<div class="li"><span class="s" style="width:130px;flex:none">${k}</span><span class="t" style="word-break:break-all">${v}</span></div>`;
+function autoLine(r) {
+  if (!r.ok) return `<span class="chip bad">열리지 않음</span> ${esc(r.error || "")}`;
+  const p = [`<span class="chip ok">열림 ${r.ms}ms</span>`,
+    r.mobileOverflow > 2 ? `<span class="chip bad">휴대폰에서 옆으로 ${r.mobileOverflow}px 넘침</span>` : `<span class="chip ok">휴대폰 화면 괜찮음</span>`,
+    r.darkContrast != null && r.darkContrast < 4.5 ? `<span class="chip warn">다크 글자 대비 ${r.darkContrast}</span>` : `<span class="chip ok">다크 대비 ${r.darkContrast ?? "-"}</span>`,
+    r.consoleErrors?.length ? `<span class="chip bad">화면 오류 ${r.consoleErrors.length}개</span>` : `<span class="chip ok">화면 오류 없음</span>`];
+  const shots = ["light", "dark"].filter(k => r.shots?.[k]).map(k => `<a href="${SITE}${esc(r.shots[k])}" target="_blank" rel="noopener">${k === "light" ? "밝은" : "어두운"} 화면 사진</a>`).join(" · ");
+  return `<div class="row" style="gap:4px">${p.join("")}</div>${shots ? `<div class="s" style="margin-top:4px">${shots}</div>` : ""}`;
+}
 
 /* ---------- 앱 추가·고치기 ---------- */
-function editApp(id) {
-  const a = id ? S.apps.find(x => x.id === id) : { group: "학교", status: "live", icon: "apps" };
+function editApp(id, preset) {
+  const a = id ? S.apps.find(x => x.id === id) : { group: "학교", status: "live", icon: "apps", hosting: preset?.hosting || "github" };
   openDlg(`${ms(id ? "edit" : "add")}${id ? "앱 고치기" : "앱 추가"}`, `<form id="appForm" class="form-grid">
     <label class="f full">앱 이름<input class="inp" name="name" required value="${esc(a.name)}" placeholder="예: 교사 선교사 그룹웨어"></label>
     <label class="f">묶음<select class="inp" name="group">${GROUPS.map(g => `<option ${a.group === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>
     <label class="f">상태<select class="inp" name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${a.status === k ? "selected" : ""}>${v[0]}</option>`).join("")}</select></label>
-    <label class="f full">사이트 주소<input class="inp" name="url" type="url" value="${esc(a.url)}" placeholder="https://artist4rhythm-hub.github.io/..."></label>
+    <label class="f">올린 곳<select class="inp" name="hosting">${Object.entries(HOSTING).map(([k, v]) => `<option value="${k}" ${(a.hosting || "github") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+    <label class="f">사이트 주소<input class="inp" name="url" type="url" value="${esc(a.url)}" placeholder="https://..."></label>
     <label class="f">GitHub 저장소 이름<input class="inp" name="repo" value="${esc(a.repo)}" placeholder="예: gyosa-seongyosa"></label>
     <label class="f">Firebase 프로젝트<input class="inp" name="firebaseProject" value="${esc(a.firebaseProject)}" placeholder="예: daniel-amatz"></label>
     <label class="f">버전<input class="inp" name="version" value="${esc(a.version)}" placeholder="예: v12"></label>
     <label class="f">순서 ${info("작은 숫자가 위로 올라와요.")}<input class="inp" name="order" type="number" value="${esc(a.order ?? "")}"></label>
     <div class="f full">아이콘<div class="row" id="iconPick" style="gap:6px">${ICONS.map(i => `<button type="button" class="btn icon s ${a.icon === i ? "primary" : ""}" data-icon="${i}" aria-label="${i}">${ms(i)}</button>`).join("")}</div>
       <input type="hidden" name="icon" value="${esc(a.icon || "apps")}"></div>
+    <label class="f full">관련 링크 ${info("한 줄에 하나씩 '이름 | 주소'로 적어요. 예: 구글 시트 | https://docs.google.com/...")}<textarea class="inp" name="links" style="font-family:var(--font);min-height:70px" placeholder="학부모 신청서 | https://forms.gle/...">${esc(linksText(a.links))}</textarea></label>
     <label class="f full">메모<textarea class="inp" name="memo" placeholder="해야 할 일, 알아 둘 점">${esc(a.memo)}</textarea></label>
   </form>`, `<button class="btn" data-close>닫기</button><button class="btn primary" id="appSave">${ms("check")}저장</button>`);
   $$("#iconPick [data-icon]").forEach(b => b.onclick = () => {
@@ -334,8 +401,8 @@ function editApp(id) {
     const f = $("#appForm"); if (!f.reportValidity()) return;
     const d = Object.fromEntries(new FormData(f));
     d.order = d.order === "" ? null : Number(d.order);
-    d.name = d.name.trim(); d.url = d.url.trim(); d.repo = d.repo.trim();
-    try { await saveApp(id, d, id ? "고치기" : "추가"); closeDlg(); toast(id ? "고쳤어요." : "추가했어요."); render(); }
+    d.name = d.name.trim(); d.url = d.url.trim(); d.repo = d.repo.trim(); d.links = parseLinks(d.links);
+    try { await saveApp(id, d, id ? "고치기" : "추가"); closeDlg(); toast(id ? "고쳤어요." : "추가했어요."); render(); publishChecklist(); }
     catch (e) { reportErr(e); toast("저장하지 못했어요."); }
   };
 }
@@ -378,14 +445,14 @@ async function pingUrl(url) {
   catch { return { ok: false, ms: null, at: Date.now() }; }
   finally { clearTimeout(h); }
 }
-async function pingApps(list) {
+async function pingApps(list, silent) {
   list = list.filter(a => a.url);
-  if (!list.length) return toast("확인할 주소가 없어요.");
-  toast(`${list.length}개 앱 접속 확인 중…`);
+  if (!list.length) return silent || toast("확인할 주소가 없어요.");
+  if (!silent) toast(`${list.length}개 앱 접속 확인 중…`);
   const res = await Promise.all(list.map(async a => [a, await pingUrl(a.url)]));
   await Promise.all(res.map(([a, p]) => updateDoc(doc(db, "apps", a.id), { ping: p }).catch(reportErr)));
   const bad = res.filter(r => !r[1].ok).length;
-  toast(bad ? `${bad}개 앱이 응답하지 않아요.` : "모두 응답해요.");
+  if (!silent || bad) toast(bad ? `${bad}개 앱이 응답하지 않아요.` : "모두 응답해요.");
 }
 
 /* =========================================================
@@ -395,7 +462,14 @@ function viewCheck() {
   const act = activeApps();
   if (!act.length) return `<div class="card">${empty("점검할 앱이 없어요. 앱 목록에서 앱을 추가해 주세요.")}</div>`;
   const done = act.filter(a => isDone(a.id)).length, pct = Math.round(done / act.length * 100);
-  return `<div class="card" style="margin-bottom:14px"><div class="row">
+  const au = S.auto;
+  const autoCard = `<div class="card" style="margin-bottom:14px"><div class="row">
+      <div class="app-ico">${ms("smart_toy")}</div>
+      <div style="flex:1;min-width:200px"><div style="font-weight:600">자동 점검 ${info("매주 월요일 아침 6시에 GitHub이 모든 사이트를 열어 봐요. 열림·휴대폰 화면·다크 모드·화면 오류는 자동으로 체크되고, 로그인만 직접 확인하면 돼요.")}</div>
+        <div class="muted" style="font-size:var(--t6)">${au?.at ? `마지막 실행 ${fmtTime(au.at)} · ${au.results.length}개 사이트 · 문제 ${au.results.filter(r => !r.ok || r.mobileOverflow > 2 || r.consoleErrors?.length || (r.darkContrast != null && r.darkContrast < 4.5)).length}개` : "아직 실행 기록이 없어요"}</div></div>
+      <a class="btn s" href="https://github.com/${REPO}/actions/workflows/weekly-check.yml" target="_blank" rel="noopener">${ms("play_arrow")}지금 실행하기</a>
+    </div></div>`;
+  return autoCard + `<div class="card" style="margin-bottom:14px"><div class="row">
       <div><div style="font-weight:600">${WID.slice(0, 4)}년 ${Number(WID.slice(6))}주 <span class="muted" style="font-weight:400">· ${weekRange()}</span></div>
       <div class="muted" style="font-size:var(--t6)">5가지를 모두 확인하면 완료 ${info("열림: 사이트가 열리는지 · 로그인: 로그인이 되는지 · 휴대폰 화면: 폰 크기에서 깨지지 않는지 · 다크 모드: 어두운 화면에서 글자가 잘 보이는지 · 오류 없음: 오류 알림판에 새 오류가 없는지")}</div></div>
       <span class="spacer"></span><b style="font-size:var(--t2)">${done}<span class="muted" style="font-size:var(--t5);font-weight:500"> / ${act.length}</span></b></div>
@@ -408,7 +482,9 @@ function viewCheck() {
         <div class="d-state">${n}/${CHECKS.length} 확인${S.week[a.id]?.at ? " · " + fmtTime(S.week[a.id].at) : ""}</div></div>
         ${isDone(a.id) ? `<span class="chip ok">${ms("check_circle")}완료</span>` : `<div class="bar" style="width:70px"><i style="width:${n / CHECKS.length * 100}%"></i></div>`}
         ${ms("expand_more").replace('class="ms"', 'class="ms chev"')}</summary>
-      <div class="d-body"><div class="checks">${CHECKS.map(c => `<button class="ck ${it[c[0]] ? "on" : ""}" data-ck="${a.id}|${c[0]}" aria-pressed="${!!it[c[0]]}">${ms(it[c[0]] ? "check_circle" : c[2])}${c[1]}</button>`).join("")}</div>
+      <div class="d-body"><div class="checks">${CHECKS.map(c => `<button class="ck ${it[c[0]] ? "on" : ""}" data-ck="${a.id}|${c[0]}" aria-pressed="${!!it[c[0]]}">${ms(it[c[0]] ? "check_circle" : c[2])}${c[1]}${S.week[a.id]?.auto?.[c[0]] ? ' <small style="opacity:.75">자동</small>' : ""}</button>`).join("")}</div>
+        ${autoOf(a) ? `<div style="margin-bottom:10px">${autoLine(autoOf(a))}</div>` : ""}
+        ${errCountOf(a) ? `<div class="s" style="color:var(--bad);margin-bottom:8px">최근 7일 실제 사용 중 오류 ${errCountOf(a)}개: ${esc(appReports(a).find(r => r.type === "error")?.msg || "")}</div>` : ""}
         <div class="row">${a.url ? `<a class="btn s" href="${esc(a.url)}" target="_blank" rel="noopener">${ms("open_in_new")}열기</a>
           <button class="btn s" data-act="phone" data-id="${a.id}">${ms("smartphone")}휴대폰 크기로</button>` : ""}
           <button class="btn s" data-act="allck" data-id="${a.id}">${ms("done_all")}모두 확인</button></div>
@@ -422,13 +498,68 @@ async function setCheck(id, items, extra = {}) {
 }
 
 /* =========================================================
+   주소록: 사이트 주소 + 외부 링크
+   ========================================================= */
+let linksTab = "sites";
+function viewLinks() {
+  const apps = liveApps();
+  const tabs = `<div class="tabs-line">${[["sites", "사이트 주소", "language"], ["ext", "외부 링크", "link"]].map(t => `<button data-ltab="${t[0]}" class="${linksTab === t[0] ? "on" : ""}">${ms(t[2])} ${t[1]}</button>`).join("")}</div>`;
+  if (linksTab === "sites") {
+    const groups = [["github", "GitHub Pages", apps.filter(a => (a.hosting || "github") === "github" && a.url)],
+      ["external", "외부 사이트", apps.filter(a => a.hosting === "external" && a.url)]];
+    return tabs + `<div class="row" style="margin-bottom:12px"><span class="muted" style="font-size:var(--t6)">주소 ${apps.filter(a => a.url).length}개</span><span class="spacer"></span>
+      <button class="btn s" data-act="copysites">${ms("content_copy")}전체 주소 복사</button>
+      <button class="btn s primary" data-act="addext">${ms("add")}외부 사이트 추가</button></div>` +
+      groups.map(([k, title, list]) => `<div class="card" style="margin-bottom:14px"><div class="sec-title">${ms(k === "github" ? "code" : "public")}${title} <span class="chip">${list.length}개</span></div>
+        ${list.length ? `<div class="list">${list.map(a => `<div class="li"><div class="app-ico">${ms(a.icon || "apps")}</div>
+          <div style="flex:1;min-width:0"><div class="t">${esc(a.name)}</div><div class="s" style="word-break:break-all">${esc(a.url)}</div></div>
+          <button class="btn icon s" data-copy="${esc(a.url)}" aria-label="주소 복사">${ms("content_copy")}</button>
+          <a class="btn icon s" href="${esc(a.url)}" target="_blank" rel="noopener" aria-label="열기">${ms("open_in_new")}</a></div>`).join("")}</div>`
+          : empty(k === "external" ? "GitHub 밖에 올린 사이트(구글 사이트, 노션, 다른 호스팅 등)를 '외부 사이트 추가'로 넣어 두세요." : "주소가 있는 앱이 없어요.")}</div>`).join("");
+  }
+  // 외부 링크: 직접 적은 것 + 자동 점검이 찾은 것
+  const rows = [];
+  apps.forEach(a => {
+    (a.links || []).forEach(l => rows.push({ app: a, name: l.name, url: l.url, src: "직접" }));
+    (autoOf(a)?.links || []).forEach(l => { if (!rows.some(r => r.app === a && r.url === l.href)) rows.push({ app: a, name: l.text || l.href, url: l.href, src: "자동" }); });
+  });
+  const byDomain = {};
+  rows.forEach(r => { let h = ""; try { h = new URL(r.url).hostname.replace(/^www\./, ""); } catch {} (byDomain[h] = byDomain[h] || []).push(r); });
+  const doms = Object.entries(byDomain).sort((a, b) => b[1].length - a[1].length);
+  return tabs + `<div class="card" style="margin-bottom:14px"><p class="muted" style="margin:0;font-size:var(--t6)">앱마다 연결해 둔 구글 시트·설문지·드라이브 같은 바깥 주소를 모았어요. '직접'은 앱 고치기에서 적은 것, '자동'은 매주 자동 점검이 사이트에서 찾아낸 것이에요.</p></div>
+    ${doms.length ? doms.map(([d, list]) => `<details class="drawer" data-key="dom_${esc(d)}"><summary><div class="app-ico">${ms("link")}</div>
+      <div style="flex:1;min-width:0"><div class="d-title">${esc(d || "기타")}</div><div class="d-state">${list.length}개 · ${[...new Set(list.map(r => r.app.name))].slice(0, 3).map(esc).join(", ")}</div></div>
+      ${ms("expand_more").replace('class="ms"', 'class="ms chev"')}</summary><div class="d-body"><div class="list">
+      ${list.map(r => `<div class="li"><div style="flex:1;min-width:0"><div class="t">${esc(r.name)} <span class="chip">${r.src}</span></div>
+        <div class="s">${esc(r.app.name)} · <span style="word-break:break-all">${esc(r.url)}</span></div></div>
+        <button class="btn icon s" data-copy="${esc(r.url)}" aria-label="복사">${ms("content_copy")}</button>
+        <a class="btn icon s" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="열기">${ms("open_in_new")}</a></div>`).join("")}</div></div></details>`).join("")
+      : `<div class="card">${empty("아직 모인 외부 링크가 없어요. 앱 고치기의 '관련 링크'에 적거나, 자동 점검이 돌면 채워져요.")}</div>`}`;
+}
+
+/* =========================================================
    관리자
    ========================================================= */
-let adminTab = "trash";
+let adminTab = "connect";
 function viewAdmin() {
-  const tabs = [["trash", "휴지통", "delete"], ["errors", "오류 알림판", "bug_report"], ["github", "GitHub 불러오기", "download"], ["backup", "백업", "save"]];
+  const tabs = [["connect", "새 앱 연결", "add_link"], ["trash", "휴지통", "delete"], ["errors", "오류 알림판", "bug_report"], ["github", "GitHub 불러오기", "download"], ["backup", "백업", "save"]];
   let body = "";
-  if (adminTab === "trash") {
+  if (adminTab === "connect") {
+    const code = `<script src="${SITE}connect.js" data-app="저장소이름" defer></script>`;
+    body = `<div class="card"><div class="sec-title">${ms("bolt")}새 앱을 만들면 이렇게 이어져요</div>
+      <div class="list">
+        <div class="li"><span class="chip ok">1</span><div style="flex:1"><div class="t">자동 등록</div><div class="s">GitHub에 새 저장소를 만들고 Pages를 켜면, 다음에 관제탑을 열 때 앱 목록에 저절로 들어와요.</div></div>
+          <button class="btn s ${S.settings.autoImport ? "primary" : ""}" data-act="toggleauto">${S.settings.autoImport ? ms("toggle_on") + "켜짐" : ms("toggle_off") + "꺼짐"}</button></div>
+        <div class="li"><span class="chip ok">2</span><div style="flex:1"><div class="t">연결 코드 한 줄</div><div class="s">앱의 index.html에서 &lt;/body&gt; 바로 앞에 넣으면, 사람들이 실제로 연 때와 화면 오류가 관제탑에 들어와요. '저장소이름'만 바꾸세요.</div></div></div>
+      </div>
+      <pre class="code">${esc(code)}</pre>
+      <div class="row"><button class="btn s primary" data-copy="${esc(code)}">${ms("content_copy")}연결 코드 복사</button>
+        <span class="muted" style="font-size:var(--t6)">입력한 내용은 보내지 않아요. 앱 이름·화면 주소·오류 문장·브라우저 종류만 보내요.</span></div>
+      <div class="list" style="margin-top:8px">
+        <div class="li"><span class="chip ok">3</span><div style="flex:1"><div class="t">매주 자동 점검</div><div class="s">월요일 아침마다 모든 사이트를 열어 보고 주간 점검에 자동으로 체크해요. 새 앱도 자동으로 포함돼요.</div></div></div>
+      </div>
+      <p class="muted" style="font-size:var(--t6)">마지막 GitHub 확인 ${S.settings.lastGhSync ? fmtTime(S.settings.lastGhSync) : "-"} · <a href="#" data-act="syncnow">지금 확인</a></p></div>`;
+  } else if (adminTab === "trash") {
     const del = S.apps.filter(a => a.deleted);
     body = `<div class="card"><p class="muted" style="margin-top:0">휴지통으로 보낸 앱이에요. 되살리거나 완전히 지울 수 있어요. 앱마다 고친 기록은 <b>앱 목록 › 타임머신</b>에서 볼 수 있어요.</p>
       ${del.length ? `<div class="list">${del.map(a => `<div class="li"><div class="app-ico">${ms(a.icon || "apps")}</div>
@@ -446,12 +577,16 @@ function viewAdmin() {
       <button class="btn primary" data-act="ghload" style="align-self:flex-end">${ms("sync")}저장소 불러오기</button></div>
       <p class="muted" style="font-size:var(--t6)">공개 저장소만 보여요. GitHub Pages가 켜진 저장소는 사이트 주소를 자동으로 채워요.</p><div id="ghList"></div></div>`;
   } else {
-    body = `<div class="card"><p class="muted" style="margin-top:0">등록한 앱과 점검 기록을 파일 하나로 내려받아요. 컴퓨터나 드라이브에 보관해 두면 좋아요.</p>
-      <button class="btn primary" data-act="export">${ms("download")}백업 파일 내려받기</button></div>
+    body = `<div class="card"><div class="sec-title">${ms("autorenew")}자동 백업 ${info("일주일에 한 번, 관제탑을 열 때 앱 목록과 점검 기록을 관제탑 안에 따로 보관해요. 최근 8개까지 남아요.")}</div>
+      <p class="muted" style="margin-top:0;font-size:var(--t6)">마지막 자동 백업 ${S.settings.lastBackup ? fmtTime(S.settings.lastBackup) : "-"}</p>
+      <div id="bkList" class="muted">불러오는 중…</div>
+      <div class="row" style="margin-top:10px"><button class="btn s" data-act="backupnow">${ms("backup")}지금 백업</button>
+      <button class="btn s primary" data-act="export">${ms("download")}파일로 내려받기</button></div></div>
       <div class="card" style="margin-top:14px"><div class="sec-title">${ms("admin_panel_settings")}관제 권한</div>
       <div class="list">${kv("들어올 수 있는 계정", esc(OWNER_EMAIL))}${kv("지금 로그인", esc(S.user.email))}${kv("앱 버전", APP_VER)}</div>
       <p class="muted" style="font-size:var(--t6)">계정은 보안 규칙에 적혀 있어서, 다른 계정은 로그인해도 자료를 볼 수 없어요.</p></div>`;
   }
+  if (adminTab === "backup") setTimeout(drawBackups, 0);
   return `<div class="tabs-line">${tabs.map(t => `<button data-atab="${t[0]}" class="${adminTab === t[0] ? "on" : ""}">${ms(t[2])} ${t[1]}${t[0] === "errors" && S.errors.length ? ` <span class="chip bad">${S.errors.length}</span>` : t[0] === "trash" && S.apps.some(a => a.deleted) ? ` <span class="chip">${S.apps.filter(a => a.deleted).length}</span>` : ""}</button>`).join("")}</div>${body}`;
 }
 let ghCache = null; const ghAdded = new Set();
@@ -482,13 +617,101 @@ function drawGithub(user) {
 async function addFromRepo(x) {
   const isSchool = /daniel|gyosa|school|amatz|jihye|parent|da-/i.test(x.r.name);
   await addDoc(collection(db, "apps"), { name: x.r.name, repo: x.r.name, url: x.url, group: isSchool ? "학교" : "개인", status: "live",
-    icon: "apps", memo: x.r.description || "", deleted: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    hosting: "github", icon: "apps", memo: x.r.description || "", deleted: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
   ghAdded.add(x.r.name.toLowerCase());
 }
 function exportAll() {
   const data = { exportedAt: new Date().toISOString(), apps: S.apps, weeks: S.weeks };
   const blob = new Blob([JSON.stringify(data, (k, v) => v?.toDate ? v.toDate().toISOString() : v, 2)], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `관제탑-백업-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+}
+
+/* =========================================================
+   열 때 알아서 하는 일: 새 앱 등록 · 자동 백업 · 자동 점검 결과 · 접속 확인
+   ========================================================= */
+async function startup() {
+  try { await loadAuto(); } catch (e) { reportErr(e); }
+  if (S.settings.autoImport && Date.now() - (S.settings.lastGhSync || 0) > 6 * 3600000) syncGithub(true).catch(reportErr);
+  if (Date.now() - (S.settings.lastBackup || 0) > 7 * 86400000) backupNow(true).catch(reportErr);
+  const stale = liveApps().filter(a => a.url && (!a.ping || Date.now() - a.ping.at > 6 * 3600000));
+  if (stale.length) pingApps(stale, true).catch(reportErr);
+  publishChecklist();
+}
+
+/* 새 GitHub 사이트 자동 등록 (휴지통·완전히 지운 앱은 다시 넣지 않음) */
+async function syncGithub(silent) {
+  const user = S.settings.ghUser || GITHUB_USER;
+  const r = await fetch(`https://api.github.com/users/${encodeURIComponent(user)}/repos?per_page=100&sort=pushed`);
+  if (!r.ok) { if (!silent) toast("GitHub에 연결하지 못했어요."); return; }
+  const repos = (await r.json()).filter(x => !x.fork && x.has_pages);
+  const known = new Set([...S.apps.map(appKey), ...(S.settings.ignoredRepos || []).map(s => s.toLowerCase()), ...ghAdded]);
+  const fresh = repos.filter(x => !known.has(x.name.toLowerCase()));
+  for (const x of fresh) await addFromRepo({ r: x, url: `https://${user.toLowerCase()}.github.io/${x.name}/` });
+  saveSettings({ lastGhSync: Date.now() });
+  if (fresh.length) toast(`새 앱 ${fresh.length}개를 목록에 넣었어요: ${fresh.map(x => x.name).join(", ")}`);
+  else if (!silent) toast("새로 생긴 앱이 없어요.");
+}
+
+/* 자동 점검이 볼 주소 목록(이름·주소만, 누구나 읽기 가능) */
+let _lastPub = "";
+function publishChecklist() {
+  const sites = liveApps().filter(a => a.url && a.status !== "paused").map(a => ({ name: a.name, url: a.url, repo: a.repo || "" }));
+  const j = JSON.stringify(sites); if (j === _lastPub) return; _lastPub = j;
+  setDoc(doc(db, "public", "checklist"), { sites, updatedAt: serverTimestamp() }).catch(reportErr);
+}
+
+/* 자동 점검 결과 읽기 → 이번 주 점검에 자동 체크 */
+async function loadAuto() {
+  const r = await fetch(`${SITE}checks/latest.json?t=${Date.now()}`, { cache: "no-store" });
+  if (!r.ok) return;
+  S.auto = await r.json();
+  if (!S.auto?.results || weekId(new Date(S.auto.at)) !== WID) { rerender(); return; }
+  for (const a of activeApps()) {
+    const res = autoOf(a); if (!res || S.week[a.id]?.autoAt === S.auto.at) continue;
+    const auto = { open: !!res.ok, mobile: res.ok && !(res.mobileOverflow > 2), dark: res.ok && !(res.darkContrast != null && res.darkContrast < 4.5),
+      noerr: res.ok && !res.consoleErrors?.length && !errCountOf(a) };
+    const items = { ...appCheck(a.id) }; const on = {};
+    Object.entries(auto).forEach(([k, v]) => { if (v && !items[k]) { items[k] = true; on[k] = true; } });
+    await setCheck(a.id, items, { autoAt: S.auto.at, auto: { ...(S.week[a.id]?.auto || {}), ...on } });
+  }
+  rerender();
+}
+
+/* 자동 백업: 관제탑 안 backups 에 보관, 최근 8개 */
+async function backupNow(silent) {
+  const day = new Date().toISOString().slice(0, 10);
+  const weeks = (await getDocs(query(collection(db, "weeks"), orderBy("wid", "desc"), limit(12)))).docs.map(d => d.data());
+  await setDoc(doc(db, "backups", day), { at: serverTimestamp(), count: S.apps.length, apps: S.apps.map(a => ({ id: a.id, ...plain(a) })), weeks });
+  const all = await getDocs(query(collection(db, "backups"), orderBy("at", "desc")));
+  const extra = all.docs.slice(8);
+  if (extra.length) { const b = writeBatch(db); extra.forEach(d => b.delete(d.ref)); await b.commit(); }
+  saveSettings({ lastBackup: Date.now() });
+  if (!silent) { toast("백업했어요."); drawBackups(); }
+}
+async function drawBackups() {
+  const el = $("#bkList"); if (!el) return;
+  try {
+    const qs = await getDocs(query(collection(db, "backups"), orderBy("at", "desc")));
+    const list = qs.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (!$("#bkList")) return;
+    $("#bkList").innerHTML = list.length ? `<div class="list">${list.map(b => `<div class="li"><div style="flex:1"><div class="t">${esc(b.id)}</div><div class="s">${fmtTime(b.at)} · 앱 ${b.count}개</div></div>
+      <button class="btn s" data-bkdl="${esc(b.id)}">${ms("download")}내려받기</button>
+      <button class="btn s" data-bkrs="${esc(b.id)}">${ms("restore")}이걸로 되돌리기</button></div>`).join("")}</div>` : empty("아직 백업이 없어요.");
+    $$("[data-bkdl]").forEach(x => x.onclick = () => {
+      const b = list.find(y => y.id === x.dataset.bkdl);
+      const blob = new Blob([JSON.stringify(b, (k, v) => v?.toDate ? v.toDate().toISOString() : v, 2)], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `관제탑-백업-${b.id}.json`; a.click();
+    });
+    $$("[data-bkrs]").forEach(x => x.onclick = () => {
+      const b = list.find(y => y.id === x.dataset.bkrs);
+      confirmDlg(`${b.id} 백업으로 앱 목록을 되돌릴까요?`, "지금 모습을 먼저 백업한 뒤 되돌려요. 그 뒤에 새로 넣은 앱은 그대로 남아요.", "되돌리기", async () => {
+        await backupNow(true);
+        const wb = writeBatch(db);
+        b.apps.forEach(a => { const { id, ...rest } = a; wb.set(doc(db, "apps", id), { ...rest, updatedAt: serverTimestamp() }); });
+        await wb.commit(); toast("백업으로 되돌렸어요.");
+      });
+    });
+  } catch (e) { reportErr(e); if ($("#bkList")) $("#bkList").innerHTML = empty("백업 목록을 불러오지 못했어요."); }
 }
 
 /* =========================================================
@@ -499,10 +722,16 @@ function bindCommon(root) {
   $$("[data-go2]", root).forEach(b => b.onclick = () => go(b.dataset.go2));
   $$("[data-filter]", root).forEach(b => b.onclick = () => { appFilter = b.dataset.filter; render(); });
   $$("[data-atab]", root).forEach(b => b.onclick = () => { adminTab = b.dataset.atab; render(); });
+  $$("[data-ltab]", root).forEach(b => b.onclick = () => { linksTab = b.dataset.ltab; render(); });
+  $$("[data-copy]", root).forEach(b => b.onclick = e => { e.preventDefault(); copyText(b.dataset.copy); });
+  // 찾기: 화면을 다시 그리지 않고 숨기기만(한글 입력이 끊기지 않게)
   const sr = $("#appSearch", root);
-  if (sr) sr.oninput = () => { appSearch = sr.value; const p = sr.selectionStart; render(); const n = $("#appSearch"); n.focus(); n.setSelectionRange(p, p); };
-  $$("details.drawer[data-key]", root).forEach(d => d.addEventListener("toggle", () => {
-    saveSettings({ open: { ...(S.settings.open || {}), [d.dataset.key]: d.open } });
+  if (sr) sr.oninput = () => { appSearch = sr.value; const q = appSearch.toLowerCase();
+    $$("details.drawer[data-q]", root).forEach(d => d.style.display = !q || d.dataset.q.includes(q) ? "" : "none"); };
+  $$("details[data-key]", root).forEach(d => d.addEventListener("toggle", () => {
+    keepOpen[d.dataset.key] = d.open;
+    if (d.classList.contains("drawer") && !!S.settings.open?.[d.dataset.key] !== d.open)
+      saveSettings({ open: { ...(S.settings.open || {}), [d.dataset.key]: d.open } });
   }));
   $$("[data-ck]", root).forEach(b => b.onclick = async () => {
     const [id, k] = b.dataset.ck.split("|"); const it = { ...appCheck(id), [k]: !appCheck(id)[k] };
@@ -526,11 +755,18 @@ async function act(a, id) {
     case "phone": return window.open(app.url, "phone_" + id, "width=390,height=844");
     case "allck": return setCheck(id, Object.fromEntries(CHECKS.map(c => [c[0], true]))).then(() => toast("모두 확인했어요."));
     case "trash": return confirmDlg(`'${app.name}'을(를) 휴지통으로 보낼까요?`, "관리자 › 휴지통에서 되살릴 수 있어요.", "휴지통으로", async () => {
-      await saveApp(id, { deleted: true, deletedAt: serverTimestamp() }, "휴지통으로"); toast("휴지통으로 보냈어요."); });
-    case "untrash": await saveApp(id, { deleted: false, deletedAt: null }, "되살리기"); return toast("되살렸어요.");
-    case "purge": return confirmDlg(`'${app.name}'을(를) 완전히 지울까요?`, "완전히 지우면 되살릴 수 없어요.", "완전히 지우기", async () => {
+      await saveApp(id, { deleted: true, deletedAt: serverTimestamp() }, "휴지통으로"); toast("휴지통으로 보냈어요."); setTimeout(publishChecklist, 800); });
+    case "untrash": await saveApp(id, { deleted: false, deletedAt: null }, "되살리기"); setTimeout(publishChecklist, 800); return toast("되살렸어요.");
+    case "purge": return confirmDlg(`'${app.name}'을(를) 완전히 지울까요?`, "완전히 지우면 되살릴 수 없어요. GitHub에 사이트가 남아 있어도 다시 자동 등록하지 않아요.", "완전히 지우기", async () => {
       const qs = await getDocs(collection(db, "apps", id, "history")); const b = writeBatch(db);
-      qs.docs.forEach(d => b.delete(d.ref)); b.delete(doc(db, "apps", id)); await b.commit(); toast("완전히 지웠어요."); });
+      qs.docs.forEach(d => b.delete(d.ref)); b.delete(doc(db, "apps", id)); await b.commit();
+      if (app.repo) saveSettings({ ignoredRepos: [...new Set([...(S.settings.ignoredRepos || []), app.repo])] });
+      toast("완전히 지웠어요."); });
+    case "toggleauto": saveSettings({ autoImport: !S.settings.autoImport }); return render();
+    case "syncnow": return syncGithub(false).catch(reportErr);
+    case "backupnow": return backupNow(false).catch(e => { reportErr(e); toast("백업하지 못했어요."); });
+    case "addext": return editApp(null, { hosting: "external" });
+    case "copysites": return copyText(liveApps().filter(a => a.url).map(a => `${a.name}\t${a.url}`).join("\n"));
     case "clearerr": return confirmDlg("오류 기록을 모두 지울까요?", "지운 오류 기록은 되살릴 수 없어요.", "모두 지우기", async () => {
       const b = writeBatch(db); S.errors.forEach(e => b.delete(doc(db, "errors", e.id))); await b.commit(); toast("지웠어요."); });
     case "export": return exportAll();
