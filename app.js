@@ -15,6 +15,7 @@
      · 주소록: 사이트 주소(외부 사이트 포함) + 앱마다 연결한 외부 링크 모음
      · 자동 점검 결과(매주 월요일, GitHub Actions)를 주간 점검에 자동으로 체크
      · 자동 백업: 일주일에 한 번 관제탑 안에 백업(최근 8개), 되돌리기 가능
+     · 밝게로 바꿔도 잠시 뒤 어둡게로 되돌아가던 것 고침(저장 중인 설정을 옛 설정이 덮어쓰지 않게)
    ========================================================= */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut }
@@ -110,9 +111,9 @@ function applySettings() {
   try { localStorage.setItem("hc_settings", JSON.stringify(s)); } catch {}
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => S.settings.theme === "system" && applySettings());
-let _saveT;
+let _saveT, _localEditAt = 0;
 function saveSettings(patch) {
-  S.settings = { ...S.settings, ...patch }; applySettings();
+  S.settings = { ...S.settings, ...patch }; applySettings(); _localEditAt = Date.now();
   clearTimeout(_saveT);
   _saveT = setTimeout(() => S.user && setDoc(doc(db, "settings", S.user.uid), { ...S.settings, updatedAt: serverTimestamp() }).catch(reportErr), 500);
 }
@@ -165,7 +166,8 @@ function listen() {
   const u = S.user.uid;
   S.unsub.push(onSnapshot(doc(db, "settings", u), d => {
     // 내가 방금 바꾼 설정이 되돌아온 것이면 다시 그리지 않음(열어 둔 서랍이 닫히지 않게)
-    if (d.exists() && !d.metadata.hasPendingWrites) { const { updatedAt, ...rest } = d.data(); S.settings = { ...DEFAULT_SETTINGS, ...rest }; applySettings(); rerender(); }
+    // 방금 이 화면에서 바꾼 설정이 아직 저장 중이면, 서버에 남은 옛 설정으로 덮어쓰지 않음(밝게→어둡게로 되돌아가던 것)
+    if (d.exists() && !d.metadata.hasPendingWrites && Date.now() - _localEditAt > 4000) { const { updatedAt, ...rest } = d.data(); S.settings = { ...DEFAULT_SETTINGS, ...rest }; applySettings(); rerender(); }
   }, reportErr));
   S.unsub.push(onSnapshot(collection(db, "apps"), qs => {
     S.apps = qs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || String(a.name).localeCompare(b.name, "ko"));

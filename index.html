@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- =========================================================
      현우의 관제탑  index.html  v3  (2026-12-01)
+     - v3.1: app.js?v=3.1 (밝게 설정이 되돌아가던 것 고친 판)
      - v3: 주소록 메뉴 추가, 처음 보는 기기는 밝은 화면, app.js?v=3
      - v2: style.css?v=2 로 바꿈(휴대폰 화면 고침 반영)
      - v1: 처음 만듦. 로그인(Google, 주인 계정만) · 홈 위젯 · 앱 목록 ·
@@ -86,7 +87,7 @@
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
 
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=3.1"></script>
 <script>
   if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js');});}
 </script>
