@@ -1,5 +1,6 @@
 /* =========================================================
-   관제탑 주간 자동 점검  tools/check.mjs  v2  (2026-12-01)
+   관제탑 주간 자동 점검  tools/check.mjs  v3  (2026-12-01)
+   - v3: 바탕색을 글자 바로 아래에 깔린 것으로 찾음(배경 그림 위 글자를 잘못 재던 것)
    - v2: 다크 모드 대비를 화면에 보이는 글자 여러 곳에서 재어 가운데 값으로(로딩 화면 뒤 숨은 글자 때문에 잘못 나오던 것)
    - v1: 처음 만듦. GitHub Actions가 매주 월요일 아침에 실행
      · 관제탑에 등록된 주소 + GitHub Pages 저장소를 모두 열어 봄
@@ -49,11 +50,17 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b); if (x == null || y == nu
 /* 화면에 실제로 보이는 글자들의 글자색·바탕색 (v2: 숨은 글자·그림 바탕은 빼고 여러 곳을 재서 가운데 값) */
 const colorsInPage = () => {
   const vis = el => { for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === "none" || s.visibility === "hidden" || +s.opacity < 0.1) return false; } return true; };
-  const bgOf = el => {
-    for (let e = el; e; e = e.parentElement) {
+  // 글자 한가운데 아래에 깔린 것들을 위에서부터 보며 바탕을 찾음(고정된 배경 그림·캔버스·반투명 판은 잴 수 없으니 뺀)
+  const bgOf = (el, x, y) => {
+    for (const e of document.elementsFromPoint(x, y)) {
+      if (e !== el && !e.contains(el) && !el.contains(e) && getComputedStyle(e).position === "static") continue;
       const s = getComputedStyle(e);
-      if (s.backgroundImage && s.backgroundImage !== "none") return null;   // 그림·그라데이션 바탕은 잴 수 없음
-      if (s.backgroundColor && s.backgroundColor !== "transparent" && !/rgba\(.*,\s*0\)$/.test(s.backgroundColor)) return s.backgroundColor;
+      if (/^(CANVAS|IMG|VIDEO|svg)$/i.test(e.tagName) || (s.backgroundImage && s.backgroundImage !== "none")) return null;
+      const m = s.backgroundColor.match(/rgba?\(([^)]+)\)/); if (!m) continue;
+      const a = m[1].split(",").map(Number); const alpha = a.length > 3 ? a[3] : 1;
+      if (alpha === 0) continue;
+      if (alpha < 0.95) return null;
+      return s.backgroundColor;
     }
     return "rgb(255, 255, 255)";
   };
@@ -63,7 +70,7 @@ const colorsInPage = () => {
     if (!el || w.currentNode.textContent.trim().length < 2) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > innerHeight || !vis(el)) continue;
-    const bg = bgOf(el); if (bg) out.push({ fg: getComputedStyle(el).color, bg });
+    const bg = bgOf(el, r.left + Math.min(r.width / 2, 20), r.top + r.height / 2); if (bg) out.push({ fg: getComputedStyle(el).color, bg });
   }
   return out;
 };
