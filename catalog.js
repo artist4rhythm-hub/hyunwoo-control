@@ -1,5 +1,8 @@
 /* =========================================================
-   관제탑 앱 이름표  catalog.js  v2  (2026-12-02)
+   관제탑 앱 이름표  catalog.js  v3  (2026-12-02)
+   - v3: 우리 언제 만날까 — Cloudflare 주소(uri-eonje.pages.dev)를 외부 사이트로 추가,
+         앱 정보(facts: 버전 v1.10 · Firebase uri-eonje · 보안 규칙 v1.9 · 관리자 화면 admin.html) 채움.
+         facts는 factsVer를 올릴 때만 한 번 채워요(앱 고치기에서 바꾼 값은 그 뒤로 덮어쓰지 않음).
    - v2: 앱마다 실제 화면(페이지) 목록 PAGES · 아이콘 그림 ICONS 추가 (각 저장소를 직접 읽어서 만듦),
          묶음 탭에 쓰는 짧은 이름 GROUP_SHORT, 그루터기 사회적협동조합 사이트(grutergi-coop) 추가
    - v1: 처음 만듦 (관제탑 v4)
@@ -10,7 +13,7 @@
    - 새 앱은 여기 적지 않아도 돼요. 관제탑이 사이트에서 이름·아이콘을 읽어 와요.
      묶음까지 정해 두고 싶을 때만 한 줄 보태고 CATALOG_VER 숫자를 올리세요.
    ========================================================= */
-export const CATALOG_VER = 2;
+export const CATALOG_VER = 3;
 
 export const GROUPS = ["학교", "신앙·교회", "리듬 하우스·음악", "생활·가족", "사업·서비스", "기타"];
 /* 묶음 탭에 보일 짧은 이름 (탭 크기를 똑같이 맞추려고 5글자 안쪽으로) */
@@ -39,7 +42,8 @@ export const CATALOG = {
   "chronos-planner":    { name: "원형 생활계획표", group: "생활·가족", icon: "schedule" },
   "bellkeeper":         { name: "벨키퍼 자동 종소리", group: "사업·서비스", icon: "notifications" },
   "taxi-app":           { name: "황금기사 Gold Knight", group: "사업·서비스", icon: "local_taxi" },
-  "uri-eonje":          { name: "우리 언제 만날까", group: "기타", icon: "calendar_month" },
+  "uri-eonje":          { name: "우리 언제 만날까", group: "기타", icon: "calendar_month",
+                          facts: { version: "v1.10", firebaseProject: "uri-eonje", rulesVer: "v1.9", adminPage: "admin.html", adminNote: "사용량 현황 포함" }, factsVer: 1 },
   "hyunwoo-control":    { name: "현우의 관제탑", group: "기타", icon: "dashboard" },
 };
 
@@ -56,6 +60,8 @@ export const EXTERNAL_SITES = [
     hosting: "cloudflare", repo: "releaf-care", memo: "Cloudflare Pages. 주소를 저장소 이름으로 찾아낸 것이라, 맞는지 한 번 확인해 주세요.", links: [] },
   { name: "그루터기 사회적협동조합(가칭)", url: "https://grutergi-coop.github.io/", group: "학교", icon: "groups",
     hosting: "github", repo: "grutergi-coop.github.io", memo: "다른 GitHub 계정(grutergi-coop)의 사이트. 공고·조합원·관리자 화면이 있어요.", links: [] },
+  { name: "우리 언제 만날까 (Cloudflare)", url: "https://uri-eonje.pages.dev/", group: "기타", icon: "calendar_month",
+    hosting: "cloudflare", repo: "uri-eonje", memo: "같은 앱(저장소 uri-eonje)을 Cloudflare Pages에도 올린 주소. 해외에서 열 때 쓰는 주소. 연결 코드 data-app=\"uri-eonje\" 넣음(v1.10).", links: [] },
 ];
 
 /* 앱 안의 화면 — 저장소의 .html 파일을 읽어 만든 목록 [파일, 화면 이름]
@@ -73,7 +79,7 @@ export const PAGES = {
   "rhythm-house": [["board.html", "연습실 현황판"], ["display.html", "전체 현황판 (와이드)"]],
   "suhak-sireoyeo": [["admin.html", "관리자"], ["coverage.html", "정류장 채움 지도"]],
   "taxi-app": [["intro.html", "택시 기사님의 하루 목표와 월급"], ["privacy.html", "개인정보 처리방침"], ["taxi-stats.html", "택시 매출 관리"], ["terms.html", "이용약관"]],
-  "uri-eonje": [["admin.html", "관리자"]],
+  "uri-eonje": [["admin.html", "관리자 (사용량 현황)"]],
 };
 
 /* 앱 아이콘 그림 — 사이트 주소 기준 경로. 꽉 찬 정사각형 그림(apple-touch-icon·maskable)을 골라

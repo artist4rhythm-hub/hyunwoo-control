@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- =========================================================
-     현우의 관제탑  index.html  v6  (2026-12-02)
+     현우의 관제탑  index.html  v7  (2026-12-02)
+     - v7: app.js?v=7 (한 앱 두 주소 기록 나누기·앱 정보 칸 추가)
      - v6: style.css?v=6 · app.js?v=6 (규격 통일·표 보기·주소록 묶음별)
      - v5: 메뉴에 '접속 수' 추가, 관리자는 ⚙ 설정 서랍 안으로, 오른쪽 서랍 제목을 바꿀 수 있게(앱 서랍),
            style.css?v=5 · app.js?v=5, 새 아이콘(레이더)
@@ -92,7 +93,7 @@
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
 
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 <script>
   if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js');});}
 </script>

@@ -38,6 +38,13 @@
      · 주간 점검: 앱별 카드 규격 통일(5칸 단추·한 줄 상태·메모는 창으로), '전체 표' 보기, 묶음 탭
      · 주소록: 사이트 주소 / 앱 안의 화면 / 외부 링크를 묶음별로 정리, 저장소에서 읽은 실제 화면 목록(PAGES) 반영
      · 응답 시간을 초로 표시(예: 응답 0.23초)
+   - v7 (2026-12-02)
+     · 한 앱이 주소를 둘 가질 때(GitHub Pages + Cloudflare): 접속·오류 기록을 주소의 경로로 나눠 각 주소에 맞게 셈
+       (예: /uri-eonje/… 는 GitHub 주소, /… 는 Cloudflare 주소) — 합계가 두 번 세어지지 않음
+     · 연결 코드 '넣음': 사이트에서 읽은 결과 + 실제로 들어온 기록이 있으면 넣음으로 보임
+     · Cloudflare Pages(*.pages.dev) 사이트도 앱 정보(이름·아이콘·연결 코드·화면)를 읽어 옴
+     · 이름표(catalog.js)의 앱 정보(facts: 버전·Firebase·보안 규칙·관리자 화면)를 한 번 채워 넣음
+     · 앱 정보에 '보안 규칙 버전'·'관리자 화면' 칸 추가 (앱 고치기에서 직접 바꿀 수 있음)
    ========================================================= */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut }
@@ -46,9 +53,9 @@ import { getFirestore, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, d
   query, orderBy, limit, where, serverTimestamp, writeBatch, Timestamp, getCountFromServer }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig, OWNER_EMAIL, GITHUB_USER } from "./firebase-config.js";
-import { CATALOG_VER, GROUPS, GROUP_SHORT, CATALOG, EXTERNAL_SITES, PAGES, ICONS as APP_ICONS } from "./catalog.js?v=6";
+import { CATALOG_VER, GROUPS, GROUP_SHORT, CATALOG, EXTERNAL_SITES, PAGES, ICONS as APP_ICONS } from "./catalog.js?v=7";
 
-const APP_VER = "v6";
+const APP_VER = "v7";
 const SITE = "https://artist4rhythm-hub.github.io/hyunwoo-control/";
 const REPO = "artist4rhythm-hub/hyunwoo-control";
 const fb = initializeApp(firebaseConfig);
@@ -249,7 +256,23 @@ function pingChip(a) {
 }
 const statusChip = a => { const s = STATUS[a.status] || STATUS.dev; return `<span class="chip ${s[1]}">${s[0]}</span>`; };
 const appKey = a => String(a.repo || a.name || "").toLowerCase();
-function appReports(a) { const k = appKey(a); return S.reports.filter(r => String(r.app || "").toLowerCase() === k); }
+function appReports(a) { return S.reports.filter(r => ownsReport(a, r)); }
+/* 한 앱이 주소를 여럿 가질 때: 기록의 화면 경로가 가장 길게 맞는 주소의 몫으로 셈 */
+const urlPath = a => { try { return new URL(a.url).pathname.replace(/index\.html$/, "").toLowerCase() || "/"; } catch { return "/"; } };
+function sharers(k) { return liveApps().filter(x => appKey(x) === k && x.url); }
+function ownerOfReport(r) {
+  const k = String(r.app || "").toLowerCase(), list = sharers(k);
+  if (list.length < 2) return list[0] || null;
+  const pg = String(r.page || "/").toLowerCase();
+  return list.filter(x => pg.startsWith(urlPath(x))).sort((p, q) => urlPath(q).length - urlPath(p).length)[0] || list[0];
+}
+function ownsReport(a, r) {
+  if (String(r.app || "").toLowerCase() !== appKey(a)) return false;
+  if (sharers(appKey(a)).length < 2) return true;
+  return ownerOfReport(r)?.id === a.id;
+}
+/* 연결 코드를 넣었는지: 사이트에서 읽은 결과, 이름표, 실제로 들어온 기록 */
+const connOf = a => !!(a.scan?.connected || a.connected || appReports(a).length);
 function lastOpen(a) { return appReports(a).find(r => r.type === "open")?.at; }
 const errCountOf = a => appReports(a).filter(r => r.type === "error").length;
 function autoOf(a) {
@@ -390,7 +413,7 @@ function viewHome() {
       <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn s primary" data-act="pingall">${ms("radar")}모두 접속 확인</button></div>`));
   }
   if (w.usage) {
-    const per = apps.map(a => [a, opens.filter(r => String(r.app || "").toLowerCase() === appKey(a)).length]).filter(x => x[1]).sort((x, y) => y[1] - x[1]);
+    const per = apps.map(a => [a, opens.filter(r => ownsReport(a, r)).length]).filter(x => x[1]).sort((x, y) => y[1] - x[1]);
     const max = per[0]?.[1] || 1;
     dr.push(homeDrawer("usage", "insights", "실제 사용", "최근 7일 · 연결 코드를 넣은 앱만 셀 수 있어요",
       `<span class="chip">${opens.length}회</span>`,
@@ -512,7 +535,9 @@ function appDetail(a, side) {
         ${kv("올린 곳", HOSTING[a.hosting || "github"] || "외부 사이트")}
         ${a.pushedAt ? kv("GitHub에 올린 날", `${fmtTime(a.pushedAt)} · ${agoText(a.pushedAt)}`) : ""}
         ${verOf(a) ? kv("버전", esc(verOf(a))) : ""}
-        ${a.scan ? kv(`연결 코드 ${info("관리자 › 새 앱 연결의 한 줄을 앱에 넣었는지예요.")}`, a.scan.connected ? `<span class="chip ok">넣음</span>` : `<span class="chip">아직 안 넣음</span>`) : ""}
+        ${a.scan || connOf(a) ? kv(`연결 코드 ${info("관리자 › 새 앱 연결의 한 줄을 앱에 넣었는지예요. 사이트에서 읽은 결과와 실제로 들어온 기록으로 판단해요.")}`, connOf(a) ? `<span class="chip ok">넣음</span>` : `<span class="chip">아직 안 넣음</span>`) : ""}
+        ${a.rulesVer ? kv("보안 규칙", esc(a.rulesVer)) : ""}
+        ${a.adminPage ? kv("관리자 화면", (() => { let u = ""; try { u = new URL(a.adminPage, /\/$|\.html?$/.test(a.url) ? a.url : a.url + "/").href; } catch {} return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(a.adminPage)}</a>${a.adminNote ? ` · ${esc(a.adminNote)}` : ""}` : esc(a.adminPage); })()) : ""}
         ${kv("저장소", esc(a.repo || "-"))}${kv("Firebase 프로젝트", esc(a.firebaseProject || "-"))}
         ${kv("마지막 접속 확인", a.ping ? fmtTime(a.ping.at) : "-")}
         ${kv(`실제 사용 ${info("앱에 연결 코드를 넣으면, 사람들이 실제로 연 때와 화면에서 난 오류가 여기로 들어와요.")}`, lastOpen(a) ? `${fmtTime(lastOpen(a))} · 최근 7일 오류 ${errCountOf(a)}개` : `<span class="muted">연결 코드를 넣으면 보여요</span>`)}
@@ -550,6 +575,8 @@ function editApp(id, preset) {
     <label class="f">GitHub 저장소 이름<input class="inp" name="repo" value="${esc(a.repo)}" placeholder="예: gyosa-seongyosa"></label>
     <label class="f">Firebase 프로젝트<input class="inp" name="firebaseProject" value="${esc(a.firebaseProject)}" placeholder="예: daniel-amatz"></label>
     <label class="f">버전<input class="inp" name="version" value="${esc(a.version)}" placeholder="예: v12"></label>
+    <label class="f">보안 규칙 버전<input class="inp" name="rulesVer" value="${esc(a.rulesVer)}" placeholder="예: v1.9"></label>
+    <label class="f">관리자 화면<input class="inp" name="adminPage" value="${esc(a.adminPage)}" placeholder="예: admin.html"></label>
     <label class="f">순서 ${info("작은 숫자가 위로 올라와요.")}<input class="inp" name="order" type="number" value="${esc(a.order ?? "")}"></label>
     <div class="f full">아이콘<div class="row" id="iconPick" style="gap:6px">${ICONS.map(i => `<button type="button" class="btn icon s ${a.icon === i ? "primary" : ""}" data-icon="${i}" aria-label="${i}">${ms(i)}</button>`).join("")}</div>
       <input type="hidden" name="icon" value="${esc(a.icon || "apps")}"></div>
@@ -721,7 +748,7 @@ function viewAdmin() {
       </div>
       <p class="muted" style="font-size:var(--t6)">마지막 GitHub 확인 ${S.settings.lastGhSync ? fmtTime(S.settings.lastGhSync) : "-"} · <a href="#" data-act="syncnow">지금 확인</a>
         · <a href="#" data-act="rescan">앱 정보 다시 읽기</a></p></div>
-      <div class="card" style="margin-top:14px"><div class="sec-title">${ms("bolt")}연결 코드를 넣은 앱 <span class="chip">${liveApps().filter(a => a.scan?.connected).length} / ${liveApps().filter(a => a.scan).length}</span>
+      <div class="card" style="margin-top:14px"><div class="sec-title">${ms("bolt")}연결 코드를 넣은 앱 <span class="chip">${liveApps().filter(connOf).length} / ${liveApps().filter(a => a.scan).length}</span>
         ${info("연결 코드를 넣은 앱만 실제로 쓴 때와 화면 오류가 관제탑에 들어와요.")}</div>
         <div class="row" style="gap:6px">${liveApps().filter(a => a.scan).map(a => `<span class="chip ${a.scan.connected ? "ok" : ""}">${a.scan.connected ? ms("check") : ""}${esc(a.name)}</span>`).join("") || `<span class="muted" style="font-size:var(--t6)">앱 정보를 읽는 중이에요.</span>`}</div></div>`;
   } else if (adminTab === "trash") {
@@ -812,19 +839,22 @@ async function startup() {
 /* 이름표(catalog.js) 적용: 아직 손대지 않은 칸만 채우고, GitHub 밖 사이트를 넣음. 먼저 백업함 */
 async function applyCatalog() {
   const norm = u => String(u || "").replace(/\/+$/, "").toLowerCase();
-  const ups = [], adds = [];
+  const ups = [], adds = [], rescan = [];
   for (const a of S.apps.filter(x => !x.deleted)) {
     const c = CATALOG[a.repo]; if (!c) continue;
     const p = {};
     if (c.name && (!a.name || a.name === a.repo)) p.name = c.name;
     if (c.group && (!a.group || a.group === "개인" || a.group === "기타")) p.group = c.group;
     if (c.icon && (!a.icon || a.icon === "apps")) p.icon = c.icon;
+    // 앱 정보(버전·Firebase·보안 규칙·관리자 화면): 이름표의 factsVer가 올라갔을 때 한 번만 채움
+    if (c.facts && (a.factsVer || 0) < (c.factsVer || 1)) { Object.assign(p, c.facts); p.factsVer = c.factsVer || 1; rescan.push(a.id); }
     if (Object.keys(p).length) ups.push([a.id, p]);
   }
   const ignored = (S.settings.ignoredRepos || []).map(x => x.toLowerCase());
   for (const e of EXTERNAL_SITES) {
     if (S.apps.some(a => norm(a.url) === norm(e.url)) || ignored.includes((e.repo || "").toLowerCase())) continue;
-    adds.push({ ...e, status: "live", deleted: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    const f = CATALOG[e.repo]?.facts ? { ...CATALOG[e.repo].facts, factsVer: CATALOG[e.repo].factsVer || 1 } : {};
+    adds.push({ ...f, ...e, status: "live", deleted: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
   }
   if (ups.length || adds.length) {
     if (S.apps.length) await backupNow(true);
@@ -834,6 +864,8 @@ async function applyCatalog() {
     await b.commit();
     toast(`앱 이름·묶음을 정리했어요${adds.length ? ` · 외부 사이트 ${adds.length}개 추가` : ""}. (먼저 백업해 두었어요)`);
     setTimeout(publishChecklist, 1500);
+    // 정보를 새로 받은 앱은 사이트를 바로 다시 읽어 연결 코드·화면을 확인
+    setTimeout(() => rescan.forEach(id => { const a = S.apps.find(x => x.id === id); if (a?.url) scanApp(a).catch(() => {}); }), 2500);
   }
   saveSettings({ catalogVer: CATALOG_VER });
 }
@@ -907,7 +939,7 @@ let _scanning = false;
 async function scanStale(force) {
   if (_scanning) return 0; _scanning = true;
   try {
-    const list = liveApps().filter(a => a.url && sameOrigin(a.url) && (force === true || !a.scan || Date.now() - a.scan.at > 7 * 86400000));
+    const list = liveApps().filter(a => a.url && (sameOrigin(a.url) || /^https:\/\/[\w-]+\.pages\.dev\//.test(a.url)) && (force === true || !a.scan || Date.now() - a.scan.at > 7 * 86400000));
     for (const a of list) { try { await scanApp(a); } catch (e) { console.warn("앱 정보 읽기 실패:", a.name, e); } }
     return list.length;
   } finally { _scanning = false; }
@@ -1254,10 +1286,11 @@ function drawAppSide(a) {
    접속 수 — 앱마다 오늘·7일·30일·지금까지, 서랍을 열면 화면별
    (연결 코드 connect.js가 보내는 '열림'을 셈. 같은 기기에서 하루에 여러 번 열어도 한 번)
    ========================================================= */
-const V = { at: 0, loading: false, rows: [], total: {}, err: "" };
+const V = { at: 0, loading: false, rows: [], total: {}, totalById: {}, err: "" };
 const visKey = r => String(r.app || "").toLowerCase();
 async function loadVisits(force) {
   if (V.loading || (!force && V.at && Date.now() - V.at < 10 * 60000)) return;
+  if (!S.apps.length) return; // 앱 목록이 들어온 뒤에 셈 (주소별로 나누려면 앱 정보가 필요)
   V.loading = true; V.err = ""; if (S.view === "visits") rerender();
   try {
     const since = Timestamp.fromMillis(Date.now() - 30 * 86400000);
@@ -1273,7 +1306,23 @@ async function loadVisits(force) {
         const k = nm.toLowerCase(); tot[k] = (tot[k] || 0) + c.data().count;
       } catch (e) { /* 셀 수 없으면 30일 숫자로 보여 줌 */ }
     }));
-    V.total = tot; V.at = Date.now();
+    // 한 앱이 주소를 둘 가지면: 짧은 경로(예: Cloudflare '/') 쪽은 그 주소의 화면들만 세고, 긴 경로 쪽은 나머지
+    const byId = {};
+    for (const k of Object.keys(tot)) {
+      const list = sharers(k); if (list.length < 2) continue;
+      const sorted = [...list].sort((p, q) => urlPath(q).length - urlPath(p).length), longest = sorted[0];
+      let rest = tot[k];
+      for (const x of sorted.slice(1)) {
+        const P = urlPath(x), others = sorted.filter(y => urlPath(y).length > P.length).map(urlPath);
+        const pages = [...new Set([P, P + "index.html", ...(PAGES[x.repo] || []).map(([f]) => P + f)])].filter(pg => !others.some(o => pg.startsWith(o))).slice(0, 30);
+        try {
+          const c = await getCountFromServer(query(collection(db, "reports"), where("app", "==", x.repo || k), where("type", "==", "open"), where("msg", "==", ""), where("page", "in", pages)));
+          byId[x.id] = c.data().count; rest -= byId[x.id];
+        } catch (e) { rest = null; break; }
+      }
+      if (rest != null) byId[longest.id] = Math.max(0, rest); else sorted.forEach(x => { byId[x.id] = null; });
+    }
+    V.total = tot; V.totalById = byId; V.at = Date.now();
   } catch (e) { V.err = "접속 기록을 불러오지 못했어요."; reportErr(e); }
   V.loading = false; if (S.view === "visits") rerender();
 }
@@ -1297,10 +1346,10 @@ function viewVisits() {
   if (!V.at && !V.loading && !V.err) setTimeout(() => loadVisits(), 0);
   const apps = liveApps(), d0 = startOfToday(), w7 = Date.now() - 7 * 86400000;
   const byApp = new Map();
-  V.rows.forEach(r => { const k = visKey(r); if (!byApp.has(k)) byApp.set(k, []); byApp.get(k).push(r); });
+  V.rows.forEach(r => { const o = ownerOfReport(r), k = o ? o.id : "?" + visKey(r); if (!byApp.has(k)) byApp.set(k, []); byApp.get(k).push(r); });
   const stats = apps.map(a => {
-    const rs = byApp.get(appKey(a)) || [], op = rs.filter(r => r.msg !== "page");
-    return { a, rs, op, today: op.filter(r => toDate(r.at) >= d0).length, d7: op.filter(r => toDate(r.at) >= w7).length, d30: op.length, total: V.total[appKey(a)] };
+    const rs = byApp.get(a.id) || [], op = rs.filter(r => r.msg !== "page");
+    return { a, rs, op, today: op.filter(r => toDate(r.at) >= d0).length, d7: op.filter(r => toDate(r.at) >= w7).length, d30: op.length, total: a.id in V.totalById ? (V.totalById[a.id] ?? undefined) : V.total[appKey(a)] };
   });
   const used = stats.filter(x => x.d30 || x.total).sort((x, y) => y.d30 - x.d30 || (y.total || 0) - (x.total || 0));
   const quiet = stats.filter(x => !x.d30 && !x.total);
@@ -1334,8 +1383,8 @@ function viewVisits() {
         <div class="row" style="gap:6px;justify-content:flex-end"><span class="chip">${quiet.length}개</span></div>${ms("expand_more").replace('class="ms"', 'class="ms chev"')}</summary>
       <div class="d-body"><p class="muted" style="font-size:var(--t6);margin:12px 0 4px">각 앱의 index.html 맨 아래(&lt;/body&gt; 바로 앞)에 한 줄을 넣으면 접속을 셀 수 있어요.</p>
         <div class="list">${quiet.map(x => { const line = `<script src="${SITE}connect.js" data-app="${x.a.repo || appKey(x.a)}" defer></script>`;
-          return `<div class="li">${appIco(x.a)}<div style="flex:1;min-width:0"><div class="t">${esc(x.a.name)}</div><div class="s">${x.a.scan?.connected ? "연결 코드 넣음 · 최근 30일 접속 없음" : "연결 코드 아직 안 넣음"}</div></div>
-            ${x.a.scan?.connected ? "" : `<button class="btn s" data-copy="${esc(line)}">${ms("content_copy")}연결 코드 복사</button>`}</div>`; }).join("")}</div></div></details>`;
+          return `<div class="li">${appIco(x.a)}<div style="flex:1;min-width:0"><div class="t">${esc(x.a.name)}</div><div class="s">${connOf(x.a) ? "연결 코드 넣음 · 최근 30일 접속 없음" : "연결 코드 아직 안 넣음"}</div></div>
+            ${connOf(x.a) ? "" : `<button class="btn s" data-copy="${esc(line)}">${ms("content_copy")}연결 코드 복사</button>`}</div>`; }).join("")}</div></div></details>`;
   }
   return out;
 }
