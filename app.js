@@ -45,6 +45,13 @@
      · Cloudflare Pages(*.pages.dev) 사이트도 앱 정보(이름·아이콘·연결 코드·화면)를 읽어 옴
      · 이름표(catalog.js)의 앱 정보(facts: 버전·Firebase·보안 규칙·관리자 화면)를 한 번 채워 넣음
      · 앱 정보에 '보안 규칙 버전'·'관리자 화면' 칸 추가 (앱 고치기에서 직접 바꿀 수 있음)
+   - v8 (2026-12-02)
+     · 접속 수 › 새 보기 '방문 환경': 기기 종류·여는 방법(홈 화면 앱/브라우저) 링 그래프,
+       나라(기기 시간대로 추정)·시간대·운영체제·브라우저·언어·들어온 경로 막대 그래프, 앱별 기기 표
+       (기기·운영체제·브라우저는 예전 기록에서도 알아냄. 나라·언어·경로는 연결 코드 v3 이후 기록부터)
+     · 앱마다 고르기(전체 또는 한 앱), 기간 오늘·7일·30일
+     · 앱별 접속 서랍에 기기 종류 링·많이 들어온 나라 한 줄 추가
+     · 계산·그래프는 stats-core.js 한 파일에 모아 각 앱 통계 창(embed.html)과 똑같이 보이게 함
    ========================================================= */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut }
@@ -54,8 +61,9 @@ import { getFirestore, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, d
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig, OWNER_EMAIL, GITHUB_USER } from "./firebase-config.js";
 import { CATALOG_VER, GROUPS, GROUP_SHORT, CATALOG, EXTERNAL_SITES, PAGES, ICONS as APP_ICONS } from "./catalog.js?v=7";
+import { aggregate, insightCards, detailCards, ring as hsRing, classify, DEV_NAME, UNKNOWN } from "./stats-core.js?v=1";
 
-const APP_VER = "v7";
+const APP_VER = "v8";
 const SITE = "https://artist4rhythm-hub.github.io/hyunwoo-control/";
 const REPO = "artist4rhythm-hub/hyunwoo-control";
 const fb = initializeApp(firebaseConfig);
@@ -1021,6 +1029,8 @@ function bindCommon(root) {
   $$("[data-lgroup]", root).forEach(b => b.onclick = () => { linksGroup = b.dataset.lgroup; render(); });
   $$("[data-cgroup]", root).forEach(b => b.onclick = () => { checkGroup = b.dataset.cgroup; render(); });
   $$("[data-vp]", root).forEach(b => b.onclick = () => { visPeriod = b.dataset.vp; render(); });
+  $$("[data-who]", root).forEach(b => b.onclick = () => { whoApp = b.dataset.who; render(); });
+  $$("[data-wp]", root).forEach(b => b.onclick = () => { whoPeriod = b.dataset.wp; render(); });
   $$("[data-view]", root).forEach(b => b.onclick = () => { const [v, k] = b.dataset.view.split("|"); saveSettings({ views: { ...(S.settings.views || {}), [v]: k } }); render(); });
   $$("[data-copy]", root).forEach(b => b.onclick = e => { e.preventDefault(); copyText(b.dataset.copy); });
   // 찾기: 화면을 다시 그리지 않고 숨기기만(한글 입력이 끊기지 않게)
@@ -1359,7 +1369,7 @@ function viewVisits() {
   const max30 = Math.max(1, ...used.map(x => x.d30));
   const loading = V.loading && !V.at;
 
-  const head = `<div class="row" style="margin-bottom:14px">${viewSwitch("visits", [["list", "앱별 목록", "view_list"], ["table", "표로 보기", "table_chart"]])}
+  const head = `<div class="row" style="margin-bottom:14px">${viewSwitch("visits", [["list", "앱별 목록", "view_list"], ["table", "표로 보기", "table_chart"], ["who", "방문 환경", "travel_explore"]])}
     <span class="muted" style="font-size:var(--t6)">${V.loading ? "불러오는 중…" : V.at ? `불러온 때: ${fmtTime(V.at)}` : ""} ${info("앱에 연결 코드를 넣으면 접속이 쌓여요. 같은 기기에서 하루에 여러 번 열어도 한 번으로 셉니다. 화면별 숫자는 화면마다 하루 한 번씩 셉니다.")}</span>
     <span class="spacer"></span><button class="btn s" data-act="visload" ${V.loading ? "disabled" : ""}>${ms("refresh")}새로 불러오기</button></div>`;
   if (V.err && !V.at) return head + `<div class="card">${empty(V.err)}</div>`;
@@ -1371,6 +1381,7 @@ function viewVisits() {
     ${stat("calendar_month", "최근 30일", sum("d30"), `${used.length}개 앱에서`)}
     ${stat("all_inclusive", "지금까지 전체", hasTotal ? sum("total") : "-", "연결 코드를 넣은 뒤부터")}</div>`;
   if (viewOf("visits", "list") === "table") return out + `<div style="margin-top:14px">${visTables(stats)}</div>`;
+  if (viewOf("visits", "list") === "who") return head + visWho(stats);
   out += `<div class="card" style="margin-top:14px"><div class="sec-title">${ms("bar_chart")}최근 14일 전체 접속</div>${dayBars(allOp)}</div>
   <div class="sec-title" style="margin-top:22px">${ms("leaderboard")}앱별 접속 수 <span class="muted" style="font-weight:400;font-size:var(--t6)">많은 순 · 누르면 화면별 숫자</span></div>`;
   out += used.length ? used.map(x => visDrawer(x, max30)).join("")
@@ -1385,6 +1396,37 @@ function viewVisits() {
         <div class="list">${quiet.map(x => { const line = `<script src="${SITE}connect.js" data-app="${x.a.repo || appKey(x.a)}" defer></script>`;
           return `<div class="li">${appIco(x.a)}<div style="flex:1;min-width:0"><div class="t">${esc(x.a.name)}</div><div class="s">${connOf(x.a) ? "연결 코드 넣음 · 최근 30일 접속 없음" : "연결 코드 아직 안 넣음"}</div></div>
             ${connOf(x.a) ? "" : `<button class="btn s" data-copy="${esc(line)}">${ms("content_copy")}연결 코드 복사</button>`}</div>`; }).join("")}</div></div></details>`;
+  }
+  return out;
+}
+/* ---------- 접속 수: 방문 환경 ---------- */
+let whoApp = "all", whoPeriod = "30";
+function visWho(stats) {
+  const used = stats.filter(x => x.d30).sort((p, q) => q.d30 - p.d30);
+  if (!used.length) return `<div class="card">${empty("아직 들어온 접속 기록이 없어요.")}</div>`;
+  if (whoApp !== "all" && !used.some(x => x.a.id === whoApp)) whoApp = "all";
+  const since = whoPeriod === "today" ? startOfToday().getTime() : Date.now() - Number(whoPeriod) * 86400000;
+  const pick = whoApp === "all" ? used : used.filter(x => x.a.id === whoApp);
+  const rows = pick.flatMap(x => x.op).filter(r => (toDate(r.at)?.getTime() || 0) >= since);
+  const agg = aggregate(rows);
+  const chips = `<div class="whochips" role="tablist">
+    <button type="button" data-who="all" class="${whoApp === "all" ? "on" : ""}">${ms("apps")}<span>전체 앱</span></button>
+    ${used.map(x => `<button type="button" data-who="${x.a.id}" class="${whoApp === x.a.id ? "on" : ""}">${appIco(x.a, "sm")}<span>${esc(x.a.name)}</span></button>`).join("")}</div>`;
+  const seg = `<div class="seg sm">${[["today", "오늘"], ["7", "7일"], ["30", "30일"]].map(([k, l]) => `<button type="button" data-wp="${k}" class="${whoPeriod === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  let out = `<div class="row" style="margin-bottom:10px"><div class="sec-title" style="margin:0">${ms("travel_explore")}방문 환경 ${info("같은 기기는 하루 한 번으로 셉니다. 나라는 기기에 설정된 시간대로 추정해요(IP 주소·정확한 위치는 모으지 않음). 기기·운영체제·브라우저는 예전 기록에서도 알아내고, 나라·언어·들어온 경로·여는 방법은 연결 코드 v3 이후 기록부터 쌓여요.")}</div><span class="spacer"></span>${seg}</div>${chips}`;
+  if (!rows.length) return out + `<div class="card" style="margin-top:14px">${empty("고른 기간에 들어온 기록이 없어요.")}</div>`;
+  out += `<div style="margin-top:14px">${insightCards(agg)}</div><div style="margin-top:14px">${detailCards(agg)}</div>`;
+  if (whoApp === "all") {
+    const tb = used.map(x => { const c = { phone: 0, tablet: 0, pc: 0 }, cn = new Map();
+      x.op.forEach(r => { if ((toDate(r.at)?.getTime() || 0) < since) return; const k = classify(r); c[k.dev]++; if (k.country !== UNKNOWN) cn.set(k.country, (cn.get(k.country) || 0) + 1); });
+      const t = c.phone + c.tablet + c.pc, top = [...cn].sort((p, q) => q[1] - p[1])[0];
+      return { x, c, t, top }; }).filter(r => r.t).sort((p, q) => q.t - p.t);
+    out += `<div class="card" style="margin-top:14px"><div class="sec-title">${ms("table_chart")}앱별 기기 ${info("막대는 휴대폰(진한 색)·태블릿·컴퓨터 비율이에요.")}</div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="l">앱</th><th>휴대폰</th><th>태블릿</th><th>컴퓨터</th><th class="l" style="min-width:120px">비율</th><th>많은 나라</th></tr></thead><tbody>
+      ${tb.map(({ x, c, t, top }) => `<tr><td class="l"><button type="button" class="tapp" data-who="${x.a.id}">${appIco(x.a, "sm")}<span>${esc(x.a.name)}</span></button></td>
+        <td>${c.phone}</td><td>${c.tablet}</td><td>${c.pc}</td>
+        <td class="l"><div class="hs-stack" title="휴대폰 ${c.phone} · 태블릿 ${c.tablet} · 컴퓨터 ${c.pc}"><i style="width:${c.phone / t * 100}%"></i><i style="width:${c.tablet / t * 100}%"></i><i style="width:${c.pc / t * 100}%"></i></div></td>
+        <td>${top ? esc(top[0]) : "-"}</td></tr>`).join("")}</tbody></table></div></div>`;
   }
   return out;
 }
@@ -1403,6 +1445,10 @@ function visDrawer(x, max30) {
       ${pl.length ? `<div class="bars">${pl.slice(0, 12).map(([nm, n]) => `<div><div class="bl"><span style="word-break:break-all">${esc(nm)}</span><span>${n}</span></div><div class="bar"><i style="width:${n / pmax * 100}%"></i></div></div>`).join("")}</div>
         ${pl.length > 12 ? `<p class="muted" style="font-size:var(--t6);margin:6px 0 0">그 밖에 화면 ${pl.length - 12}개</p>` : ""}` : `<p class="muted" style="font-size:var(--t6);margin:0">최근 30일 기록이 없어요.</p>`}
       <div class="sec-title" style="font-size:var(--t5);margin:16px 0 4px">${ms("bar_chart")}최근 14일</div>${dayBars(x.op, 14, 60)}
+      ${x.op.length ? (() => { const g = aggregate(x.op), top = g.country.filter(([k]) => k !== UNKNOWN);
+        return `<div class="sec-title" style="font-size:var(--t5);margin:16px 0 8px">${ms("devices")}기기 종류 <span class="muted" style="font-weight:400;font-size:var(--t6)">최근 30일</span></div>
+        ${hsRing(g.dev.map(([k, n]) => [DEV_NAME[k] || k, n]), { size: 110, label: "기기 종류" })}
+        <p class="muted" style="font-size:var(--t6);margin:8px 0 0">${ms("public")} ${top.length ? "나라: " + top.slice(0, 3).map(([k, n]) => `${esc(k)} ${n}`).join(" · ") : "나라는 새 연결 코드(v3) 기록부터 보여요"}</p>`; })() : ""}
       <div class="row" style="margin-top:10px">${a.url ? `<a class="btn s primary" href="${esc(a.url)}" target="_blank" rel="noopener">${ms("open_in_new")}사이트 열기</a>` : ""}
         <button class="btn s" data-app="${a.id}">${ms("info")}앱 상태</button></div>
     </div></details>`;

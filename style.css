@@ -1,3 +1,4 @@
+/* v8 (2026-12-02): 방문 환경 그래프(링·막대·앱별 기기 비율), 앱 고르기 칩 줄, 앱 통계 창(embed.html) — 맨 아래 v8 부분 */
 /* v6 (2026-12-02): 아이콘·앱 줄 규격 통일, 같은 크기 묶음 탭, 보기 바꾸기 단추, 표(접속 수·점검), 점검 카드, 주소록 묶음별 — 맨 아래 v6 부분 */
 /* v5 (2026-12-02): 홈 맨 위 한 줄 상태·오늘 할 일, 오른쪽 앱 서랍, 접속 수 화면(막대·숫자), 설정 서랍의 관리 단추 — 맨 아래 v5 부분 */
 /* v4 (2026-12-01): 앱 아이콘 그림, 바로 열기 모음, 빠른 찾기 단추, 자주 쓰는 앱 별 — 맨 아래 v4 부분 */
@@ -463,3 +464,48 @@ button.chip:hover{filter:brightness(.96)}
 .tabs-line small{font-size:11px;margin-left:2px}
 a.btn{text-decoration:none}
 @media (max-width:560px){.tbl td.l{max-width:150px}.tbl th,.tbl td{padding:8px 6px}}
+
+/* =========================================================
+   v8 (2026-12-02) 방문 환경 · 앱 통계 창
+   ========================================================= */
+.hs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:760px){.hs-grid{grid-template-columns:1fr}}
+.hs-grid .card .sec-title{margin:0 0 12px;flex-wrap:wrap}
+.hs-tip{font-weight:400;font-size:var(--t6)}
+.hs-ring{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.hs-ring svg{flex:none}
+.hs-ring circle{transition:stroke-dasharray .5s ease}
+.hs-rn{font-size:22px;font-weight:700;fill:var(--text);font-family:var(--font)}
+.hs-rs{font-size:11px;fill:var(--text2);font-family:var(--font)}
+.hs-leg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;flex:1;min-width:150px;max-width:340px;font-size:var(--t5)}
+.hs-leg li{display:flex;align-items:center;gap:8px}
+.hs-leg i{width:12px;height:12px;border-radius:4px;flex:none}
+.hs-leg span{flex:1;min-width:0}
+.hs-leg b{font-variant-numeric:tabular-nums}
+.hs-leg small{color:var(--text2);width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.hs-leg .hs-note{font-size:var(--t6);color:var(--text2)}
+.hs-note{font-size:var(--t6);color:var(--text2);margin:8px 0 0}
+.hs-empty{display:flex;align-items:center;gap:6px;color:var(--text2);font-size:var(--t5);margin:4px 0}
+.hs-stack{display:flex;height:10px;border-radius:var(--r-pill);overflow:hidden;background:var(--surface2);min-width:100px}
+.hs-stack i{display:block;height:100%}
+.hs-stack i:nth-child(1){background:var(--accent)}
+.hs-stack i:nth-child(2){background:var(--gold)}
+.hs-stack i:nth-child(3){background:#4E8FD8}
+.whochips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.whochips button{flex:none;display:inline-flex;align-items:center;gap:6px;height:var(--h-btn-s);padding:0 12px 0 6px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--surface);color:var(--text2);font:inherit;font-size:var(--t6);cursor:pointer;transition:background .15s,transform .1s}
+.whochips button:active{transform:scale(.97)}
+.whochips button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.whochips button>.ms{margin-left:6px}
+.whochips .app-ico.sm{width:22px;height:22px;border-radius:6px}
+/* 앱 통계 창 */
+body.hs-embed{background:var(--bg);height:auto;min-height:100%}
+body.hs-embed.inline{background:transparent}
+.hs-wrap{max-width:900px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+.hs-head{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.hs-head .app-ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--chip);color:var(--accent);object-fit:cover;flex:none}
+.hs-t{font-weight:700;font-size:var(--t3);line-height:1.3}
+.hs-s{font-size:var(--t6)}
+.hs-mini .num{font-size:var(--t2)}
+@media (max-width:520px){.hs-mini{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hs-foot{font-size:var(--t6);margin-top:18px;text-align:center;display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
+.hs-link{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:6px 4px;text-decoration:none;min-height:32px}

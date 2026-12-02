@@ -1,25 +1,58 @@
 /* =========================================================
-   관제탑 연결 코드  connect.js  v2  (2026-12-02)
+   관제탑 연결 코드  connect.js  v3  (2026-12-02)
+   - v3: 방문 환경을 함께 보냄 → 관제탑 '접속 수 › 방문 환경'에서 그래프로 봄
+         · 기기 종류(휴대폰·태블릿·컴퓨터), 기기 시간대(나라 추정용), 언어, 들어온 곳(사이트 이름만), 화면 크기, 홈 화면 앱으로 열었는지
+         · 보안 규칙이 아직 옛것이면 예전 방식으로 다시 보냄(기록이 끊기지 않게)
+         · 관제탑 주인 계정이 이 브라우저에서 관제탑에 로그인해 있으면, 앱 화면 오른쪽 아래에 '통계' 단추가 보임
+           (다른 사람에게는 안 보임) → 누르면 그 앱의 접속 통계 창이 열림
+         · 화면 안에 <div data-hc-stats></div> 를 두면 그 자리에 통계를 바로 보여 줌(관리자 화면용)
    - v2: 화면(페이지)마다 하루 한 번 '열림'을 보냄 → 관제탑 '접속 수'에서 화면별 숫자를 볼 수 있음
-         (앱 접속 수는 예전처럼 앱마다 하루 한 번으로 셈)
    - v1: 처음 만듦. 앱에 아래 한 줄만 넣으면 됨(</body> 바로 앞)
      <script src="https://artist4rhythm-hub.github.io/hyunwoo-control/connect.js" data-app="저장소이름" defer></script>
-   - 보내는 것: 앱 이름, 하루 한 번 '열림', 화면 오류 문장(한 번 열 때 최대 5개), 화면 주소, 브라우저 종류
-   - 보내지 않는 것: 사람들이 입력한 내용, 로그인 정보
+   - 보내지 않는 것: 사람들이 입력한 내용, 로그인 정보, IP 주소, 정확한 위치
    ========================================================= */
 (function () {
   var me = document.currentScript;
   var app = ((me && me.getAttribute("data-app")) || location.pathname.split("/")[1] || location.hostname).slice(0, 60);
-  var URL_ = "https://firestore.googleapis.com/v1/projects/hyunwoo-control/databases/(default)/documents/reports?key=AIzaSyCfsB-nG7j21-yWM1oiVOz4j2wnJ1ml2jE";
-  function send(type, msg) {
+  var HC = "https://artist4rhythm-hub.github.io/hyunwoo-control/";
+  var KEY = "AIzaSyCfsB-nG7j21-yWM1oiVOz4j2wnJ1ml2jE";
+  var URL_ = "https://firestore.googleapis.com/v1/projects/hyunwoo-control/databases/(default)/documents/reports?key=" + KEY;
+  var OWNER_H = "df6f9e85ed3ef543c9a0c413e984354d1053aa88eb7465f5720bdb80e9c6758a"; // 주인 계정 주소를 감춘 값(SHA-256)
+
+  /* ---------- 방문 환경 ---------- */
+  function env() {
+    var ua = navigator.userAgent, w = screen.width || 0, h = screen.height || 0, dev = "pc";
+    if (/iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) dev = "tablet";
+    else if (/Mobi|iPhone|iPod|Android/i.test(ua)) dev = "phone";
+    var tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+    var ref = ""; try {
+      if (document.referrer) {
+        var u = new URL(document.referrer);
+        ref = (u.hostname === location.hostname && u.pathname.split("/")[1] === location.pathname.split("/")[1]) ? "self" : u.hostname;
+      }
+    } catch (e) {}
+    var pwa = false; try { pwa = !!(window.matchMedia("(display-mode: standalone)").matches || navigator.standalone); } catch (e) {}
+    return { dev: dev, tz: tz.slice(0, 40), lang: String(navigator.language || "").slice(0, 20), ref: ref.slice(0, 60), scr: (w + "x" + h).slice(0, 20), pwa: pwa };
+  }
+  var E = env();
+  function send(type, msg, old) {
     try {
-      var body = { fields: {
+      var f = {
         app: { stringValue: app }, type: { stringValue: type },
         msg: { stringValue: String(msg || "").slice(0, 300) },
         page: { stringValue: (location.pathname + location.hash).slice(0, 120) },
         ua: { stringValue: navigator.userAgent.slice(0, 160) },
-        at: { timestampValue: new Date().toISOString() } } };
-      fetch(URL_, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true }).catch(function () {});
+        at: { timestampValue: new Date().toISOString() } };
+      var useOld = old; try { useOld = old || sessionStorage.getItem("hc_old") === "1"; } catch (e) {}
+      if (!useOld) {
+        f.dev = { stringValue: E.dev }; f.tz = { stringValue: E.tz }; f.lang = { stringValue: E.lang };
+        f.ref = { stringValue: E.ref }; f.scr = { stringValue: E.scr }; f.pwa = { booleanValue: E.pwa };
+      }
+      fetch(URL_, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields: f }), keepalive: true })
+        .then(function (r) {
+          // 보안 규칙이 아직 옛것이면(새 칸을 막음) 예전 방식으로 한 번 더
+          if (!useOld && (r.status === 400 || r.status === 403)) { try { sessionStorage.setItem("hc_old", "1"); } catch (e) {} send(type, msg, true); }
+        }).catch(function () {});
     } catch (e) {}
   }
   // 하루 한 번 '열림' — 화면(주소)마다 하루 한 번. 그날 그 앱에서 처음이면 msg "", 아니면 msg "page"
@@ -39,9 +72,99 @@
   // 화면 오류 (한 번 열 때 최대 5개)
   var n = 0;
   window.addEventListener("error", function (e) {
-    if (n++ < 5) send("error", (e.message || "오류") + " @" + String(e.filename || "").split("/").pop() + ":" + (e.lineno || ""));
+    if (n++ < 5) send("error", (e.message || "\uc624\ub958") + " @" + String(e.filename || "").split("/").pop() + ":" + (e.lineno || ""));
   });
   window.addEventListener("unhandledrejection", function (e) {
-    if (n++ < 5) send("error", String((e.reason && e.reason.message) || e.reason || "처리되지 않은 오류"));
+    if (n++ < 5) send("error", String((e.reason && e.reason.message) || e.reason || "\ucc98\ub9ac\ub418\uc9c0 \uc54a\uc740 \uc624\ub958"));
+  });
+
+  /* ---------- 통계 창 (관제탑 주인에게만) ---------- */
+  function statsUrl() { return HC + "embed.html?app=" + encodeURIComponent(app) + "&from=" + encodeURIComponent(location.pathname); }
+  // 화면 안 자리: <div data-hc-stats></div>
+  function inline() {
+    var spots = document.querySelectorAll("[data-hc-stats]:not([data-hc-done])");
+    for (var i = 0; i < spots.length; i++) {
+      var f = document.createElement("iframe");
+      f.src = statsUrl() + "&inline=1"; f.title = "\uc811\uc18d \ud1b5\uacc4"; f.loading = "lazy";
+      f.style.cssText = "width:100%;border:0;min-height:320px;display:block;border-radius:14px;background:transparent";
+      spots[i].setAttribute("data-hc-done", "1"); spots[i].appendChild(f);
+    }
+  }
+  window.addEventListener("message", function (e) {
+    if (e.origin !== "https://artist4rhythm-hub.github.io" || !e.data || e.data.hc !== "h") return;
+    var fs = document.querySelectorAll("[data-hc-stats] iframe");
+    for (var i = 0; i < fs.length; i++) if (fs[i].contentWindow === e.source) fs[i].style.height = Math.ceil(e.data.h) + "px";
+  });
+  // 이 브라우저에 관제탑 주인 로그인이 남아 있는지(같은 주소 안의 앱에서만 알 수 있음)
+  function hash(s, cb) {
+    try {
+      crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)).then(function (b) {
+        cb(Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""));
+      }, function () { cb(""); });
+    } catch (e) { cb(""); }
+  }
+  function isOwner(cb) {
+    if (location.hostname !== "artist4rhythm-hub.github.io" || !window.indexedDB) return cb(false);
+    try {
+      var rq = indexedDB.open("firebaseLocalStorageDb");
+      rq.onupgradeneeded = function () { try { rq.transaction.abort(); } catch (e) {} };
+      rq.onerror = function () { cb(false); };
+      rq.onsuccess = function () {
+        var db = rq.result;
+        try {
+          if (!db.objectStoreNames.contains("firebaseLocalStorage")) { db.close(); return cb(false); }
+          var g = db.transaction("firebaseLocalStorage", "readonly").objectStore("firebaseLocalStorage").get("firebase:authUser:" + KEY + ":[DEFAULT]");
+          g.onsuccess = function () {
+            var v = g.result && g.result.value; db.close();
+            if (!v || !v.email) return cb(false);
+            hash(String(v.email).toLowerCase(), function (h) { cb(h === OWNER_H); });
+          };
+          g.onerror = function () { db.close(); cb(false); };
+        } catch (e) { db.close(); cb(false); }
+      };
+    } catch (e) { cb(false); }
+  }
+  var ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 20q-.4 0-.7-.3T4 19v-6q0-.4.3-.7T5 12h2q.4 0 .7.3T8 13v6q0 .4-.3.7T7 20Zm6 0q-.4 0-.7-.3T10 19V9q0-.4.3-.7T11 8h2q.4 0 .7.3T14 9v10q0 .4-.3.7T13 20Zm6 0q-.4 0-.7-.3T16 19V5q0-.4.3-.7T17 4h2q.4 0 .7.3T20 5v14q0 .4-.3.7T19 20Z"/></svg>';
+  function button() {
+    if (document.getElementById("hc-stats-btn")) return;
+    var small = false; try { small = localStorage.getItem("hc_btn_small_" + app) === "1"; } catch (e) {}
+    var st = document.createElement("style");
+    st.textContent = "#hc-stats-btn{position:fixed;right:14px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:2147483000;width:46px;height:46px;border:0;border-radius:999px;background:#1E3932;color:#D4E9E2;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer;opacity:.92;transition:transform .15s,width .2s,opacity .2s;padding:0}" +
+      "#hc-stats-btn:active{transform:scale(.94)}#hc-stats-btn.small{width:14px;right:0;border-radius:10px 0 0 10px;opacity:.6}#hc-stats-btn.small svg{display:none}" +
+      "#hc-stats-pane{position:fixed;inset:0;z-index:2147483001;display:none}#hc-stats-pane.on{display:block}" +
+      "#hc-stats-pane .hc-scrim{position:absolute;inset:0;background:rgba(0,0,0,.35)}" +
+      "#hc-stats-pane .hc-box{position:absolute;top:0;right:0;bottom:0;width:min(620px,100vw);background:#F2F0EB;box-shadow:-10px 0 30px rgba(0,0,0,.25);display:flex;flex-direction:column;animation:hcIn .22s ease}" +
+      "@media (prefers-color-scheme:dark){#hc-stats-pane .hc-box{background:#101513}}" +
+      "@keyframes hcIn{from{transform:translateX(30px);opacity:0}}" +
+      "#hc-stats-pane .hc-top{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 16px;padding-top:calc(10px + env(safe-area-inset-top));background:#1E3932;color:#fff;font:600 15px system-ui,-apple-system,sans-serif}" +
+      "#hc-stats-pane .hc-top span{flex:1}#hc-stats-pane .hc-top button{height:38px;min-width:38px;padding:0 12px;border:0;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font:500 13px system-ui,sans-serif;cursor:pointer}" +
+      "#hc-stats-pane iframe{flex:1;width:100%;border:0}";
+    document.head.appendChild(st);
+    var b = document.createElement("button");
+    b.id = "hc-stats-btn"; b.type = "button"; b.title = "\uc811\uc18d \ud1b5\uacc4 (\uad00\uc81c\ud0d1 \uc8fc\uc778\uc5d0\uac8c\ub9cc \ubcf4\uc5ec\uc694)"; b.setAttribute("aria-label", "\uc811\uc18d \ud1b5\uacc4 \uc5f4\uae30");
+    b.innerHTML = ICON; if (small) b.className = "small";
+    var p = document.createElement("div"); p.id = "hc-stats-pane";
+    p.innerHTML = '<div class="hc-scrim"></div><div class="hc-box" role="dialog" aria-label="\uc811\uc18d \ud1b5\uacc4"><div class="hc-top">' + ICON + '<span>\uc811\uc18d \ud1b5\uacc4</span>' +
+      '<button type="button" data-hc="small">' + (small ? "\ub2e8\ucd94 \ud06c\uac8c" : "\ub2e8\ucd94 \uc811\uae30") + '</button><button type="button" data-hc="close" aria-label="\ub2eb\uae30">\u2715</button></div></div>';
+    function close() { p.classList.remove("on"); }
+    b.onclick = function () {
+      var box = p.querySelector(".hc-box");
+      if (!box.querySelector("iframe")) { var f = document.createElement("iframe"); f.src = statsUrl(); f.title = "\uc811\uc18d \ud1b5\uacc4"; box.appendChild(f); }
+      p.classList.add("on");
+    };
+    p.querySelector(".hc-scrim").onclick = close;
+    p.querySelector('[data-hc="close"]').onclick = close;
+    p.querySelector('[data-hc="small"]').onclick = function () {
+      small = !small; b.className = small ? "small" : ""; this.textContent = small ? "\ub2e8\ucd94 \ud06c\uac8c" : "\ub2e8\ucd94 \uc811\uae30";
+      try { localStorage.setItem("hc_btn_small_" + app, small ? "1" : "0"); } catch (e) {}
+    };
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+    document.body.appendChild(b); document.body.appendChild(p);
+  }
+  function ready(fn) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn); else fn(); }
+  ready(function () {
+    inline();
+    try { new MutationObserver(function () { inline(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    isOwner(function (ok) { if (ok) button(); });
   });
 })();
