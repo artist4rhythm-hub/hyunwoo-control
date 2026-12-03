@@ -76,7 +76,7 @@ import { firebaseConfig, OWNER_EMAIL, GITHUB_USER } from "./firebase-config.js";
 import { CATALOG_VER, GROUPS, GROUP_SHORT, CATALOG, EXTERNAL_SITES, PAGES, ICONS as APP_ICONS } from "./catalog.js?v=7";
 import { aggregate, insightCards, detailCards, ring as hsRing, classify, DEV_NAME, UNKNOWN } from "./stats-core.js?v=1";
 
-const APP_VER = "v11";
+const APP_VER = "v11.1";
 const SITE = "https://artist4rhythm-hub.github.io/hyunwoo-control/";
 const REPO = "artist4rhythm-hub/hyunwoo-control";
 const fb = initializeApp(firebaseConfig);
@@ -1335,7 +1335,7 @@ async function loadVisits(force) {
   V.loading = true; V.err = ""; if (S.view === "visits") rerender();
   try {
     const since = Timestamp.fromMillis(Date.now() - 30 * 86400000);
-    const qs = await getDocs(query(collection(db, "reports"), where("at", ">=", since), orderBy("at", "desc"), limit(20000)));
+    const qs = await getDocs(query(collection(db, "reports"), where("at", ">=", since), orderBy("at", "desc"), limit(10000)));
     const docs = qs.docs.map(d => d.data());
     V.all = docs.filter(r => r.type === "open");              // 열람(다시 연 것 포함)
     V.rows = V.all.filter(r => r.msg !== "again");             // 화면마다 하루 한 번
