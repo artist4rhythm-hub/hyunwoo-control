@@ -1,5 +1,10 @@
 /* =========================================================
-   관제탑 연결 코드  connect.js  v3  (2026-12-02)
+   관제탑 연결 코드  connect.js  v4  (2026-12-03)
+   - v4: 인쇄·PDF 저장 화면에는 통계 단추와 창이 나오지 않음(모든 앱 공통)
+         · 앱이 자기 메뉴에 통계 자리를 두고 싶으면: 연결 코드에 data-menu 를 붙이고
+           <script ... data-app="저장소이름" data-menu defer></script>
+           메뉴 안 아무 단추에 data-hc-menu 를 붙이면 → 떠 있는 단추는 숨고, 그 단추가 통계 창을 엶
+         · 관제탑 주인이면 <html> 에 hc-owner 표시가 붙음 → 앱에서 [data-hc-menu] 를 주인에게만 보이게 할 수 있음
    - v3: 방문 환경을 함께 보냄 → 관제탑 '접속 수 › 방문 환경'에서 그래프로 봄
          · 기기 종류(휴대폰·태블릿·컴퓨터), 기기 시간대(나라 추정용), 언어, 들어온 곳(사이트 이름만), 화면 크기, 홈 화면 앱으로 열었는지
          · 보안 규칙이 아직 옛것이면 예전 방식으로 다시 보냄(기록이 끊기지 않게)
@@ -17,6 +22,7 @@
   var HC = "https://artist4rhythm-hub.github.io/hyunwoo-control/";
   var KEY = "AIzaSyCfsB-nG7j21-yWM1oiVOz4j2wnJ1ml2jE";
   var URL_ = "https://firestore.googleapis.com/v1/projects/hyunwoo-control/databases/(default)/documents/reports?key=" + KEY;
+  var USE_MENU = !!(me && me.hasAttribute("data-menu"));
   var OWNER_H = "df6f9e85ed3ef543c9a0c413e984354d1053aa88eb7465f5720bdb80e9c6758a"; // 주인 계정 주소를 감춘 값(SHA-256)
 
   /* ---------- 방문 환경 ---------- */
@@ -129,7 +135,7 @@
     if (document.getElementById("hc-stats-btn")) return;
     var small = false; try { small = localStorage.getItem("hc_btn_small_" + app) === "1"; } catch (e) {}
     var st = document.createElement("style");
-    st.textContent = "#hc-stats-btn{position:fixed;right:14px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:2147483000;width:46px;height:46px;border:0;border-radius:999px;background:#1E3932;color:#D4E9E2;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer;opacity:.92;transition:transform .15s,width .2s,opacity .2s;padding:0}" +
+    st.textContent = "@media print{#hc-stats-btn,#hc-stats-pane{display:none!important}}" + (USE_MENU ? "#hc-stats-btn{display:none!important}" : "") + "#hc-stats-btn{position:fixed;right:14px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:2147483000;width:46px;height:46px;border:0;border-radius:999px;background:#1E3932;color:#D4E9E2;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer;opacity:.92;transition:transform .15s,width .2s,opacity .2s;padding:0}" +
       "#hc-stats-btn:active{transform:scale(.94)}#hc-stats-btn.small{width:14px;right:0;border-radius:10px 0 0 10px;opacity:.6}#hc-stats-btn.small svg{display:none}" +
       "#hc-stats-pane{position:fixed;inset:0;z-index:2147483001;display:none}#hc-stats-pane.on{display:block}" +
       "#hc-stats-pane .hc-scrim{position:absolute;inset:0;background:rgba(0,0,0,.35)}" +
@@ -160,6 +166,14 @@
     };
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
     document.body.appendChild(b); document.body.appendChild(p);
+    // v4: 앱 메뉴 안의 [data-hc-menu] 단추로 열기
+    document.documentElement.classList.add("hc-owner");
+    window.hcOpenStats = function () { b.onclick(); };
+    document.addEventListener("click", function (e) {
+      var t = e.target && e.target.closest && e.target.closest("[data-hc-menu]");
+      if (t) { e.preventDefault(); b.onclick(); }
+    });
+    try { document.dispatchEvent(new CustomEvent("hc:owner")); } catch (e) {}
   }
   function ready(fn) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn); else fn(); }
   ready(function () {
