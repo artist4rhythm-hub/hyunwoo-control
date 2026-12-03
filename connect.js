@@ -1,5 +1,6 @@
 /* =========================================================
-   관제탑 연결 코드  connect.js  v5  (2026-12-03)
+   관제탑 연결 코드  connect.js  v6  (2026-12-03)
+   - v6: '하루'를 그 기기의 날짜로 셈(전에는 세계 표준시라 한국에서는 아침 9시에 날이 바뀌었음)
    - v5: 앱 메뉴 자리 정리용 보강(앱마다 따로 적을 것을 줄임)
          · [data-hc-menu] 와 .hc-only 는 관제탑 주인이 아니면 자동으로 숨김, 인쇄 때도 숨김, 단추 글자 줄바꿈 안 함
          · 앱 공통 자바스크립트(왼쪽 메뉴 파일 등)에서 window.HC_MENU = true 로 해도 data-menu 와 같은 뜻
@@ -75,7 +76,7 @@
   }
   // 하루 한 번 '열림' — 화면(주소)마다 하루 한 번. 그날 그 앱에서 처음이면 msg "", 아니면 msg "page"
   function seen() {
-    var d = new Date().toISOString().slice(0, 10), path = (location.pathname + location.hash).slice(0, 120);
+    var n0 = new Date(), d = n0.getFullYear() + "-" + ("0" + (n0.getMonth() + 1)).slice(-2) + "-" + ("0" + n0.getDate()).slice(-2), path = (location.pathname + location.hash).slice(0, 120);
     try {
       var kp = "hc_seenp_" + app + "_" + path, ka = "hc_seen_" + app;
       if (localStorage.getItem(kp) === d) return;

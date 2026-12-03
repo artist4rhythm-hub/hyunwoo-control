@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- =========================================================
-     현우의 관제탑  index.html  v9  (2026-12-03)
+     현우의 관제탑  index.html  v10  (2026-12-03)
+     - v10: app.js?v=10 (접속 수 › 연결 상태 · 자세히 단추)
      - v9: app.js?v=9 · style.css?v=9 (새 앱 연결에 메뉴형 통계 단추 안내)
      - v8: app.js?v=8 · style.css?v=8 (접속 수 › 방문 환경 그래프)
      - v7: app.js?v=7 (한 앱 두 주소 기록 나누기·앱 정보 칸 추가)
@@ -95,7 +96,7 @@
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 <script>
   if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js');});}
 </script>
