@@ -45,6 +45,8 @@
      · Cloudflare Pages(*.pages.dev) 사이트도 앱 정보(이름·아이콘·연결 코드·화면)를 읽어 옴
      · 이름표(catalog.js)의 앱 정보(facts: 버전·Firebase·보안 규칙·관리자 화면)를 한 번 채워 넣음
      · 앱 정보에 '보안 규칙 버전'·'관리자 화면' 칸 추가 (앱 고치기에서 직접 바꿀 수 있음)
+   - v9 (2026-12-03)
+     · 관리자 › 새 앱 연결에 «통계 단추를 앱 메뉴 안에 두기» 서랍 추가(연결 코드 v4·v5의 data-menu / data-hc-menu 사용법)
    - v8 (2026-12-02)
      · 접속 수 › 새 보기 '방문 환경': 기기 종류·여는 방법(홈 화면 앱/브라우저) 링 그래프,
        나라(기기 시간대로 추정)·시간대·운영체제·브라우저·언어·들어온 경로 막대 그래프, 앱별 기기 표
@@ -63,7 +65,7 @@ import { firebaseConfig, OWNER_EMAIL, GITHUB_USER } from "./firebase-config.js";
 import { CATALOG_VER, GROUPS, GROUP_SHORT, CATALOG, EXTERNAL_SITES, PAGES, ICONS as APP_ICONS } from "./catalog.js?v=7";
 import { aggregate, insightCards, detailCards, ring as hsRing, classify, DEV_NAME, UNKNOWN } from "./stats-core.js?v=1";
 
-const APP_VER = "v8";
+const APP_VER = "v9";
 const SITE = "https://artist4rhythm-hub.github.io/hyunwoo-control/";
 const REPO = "artist4rhythm-hub/hyunwoo-control";
 const fb = initializeApp(firebaseConfig);
@@ -747,6 +749,20 @@ function viewAdmin() {
       <pre class="code">${esc(code)}</pre>
       <div class="row"><button class="btn s primary" data-copy="${esc(code)}">${ms("content_copy")}연결 코드 복사</button>
         <span class="muted" style="font-size:var(--t6)">입력한 내용은 보내지 않아요. 앱 이름·화면 주소·오류 문장·브라우저 종류만 보내요.</span></div>
+      <details class="card hc-guide" style="margin-top:12px">
+        <summary>${ms("menu_open")}<b>통계 단추를 앱 메뉴 안에 두기</b> <span class="muted" style="font-size:var(--t6)">연결 코드 v4~</span></summary>
+        <div class="s" style="margin-top:10px;font-size:var(--t5)">관제탑 주인에게만 보이는 «접속 통계» 단추를 오른쪽 아래 떠 있는 단추 대신 앱 메뉴 안에 둘 수 있어요. 인쇄·PDF 화면에서는 어느 쪽이든 자동으로 숨어요.</div>
+        <div class="list" style="margin-top:8px">
+          <div class="li"><span class="chip">1</span><div style="flex:1"><div class="t">연결 코드에 data-menu</div><div class="s">떠 있는 단추를 숨겨요.</div></div></div>
+        </div>
+        <pre class="code">${esc(`<script src="${SITE}connect.js" data-app="저장소이름" data-menu defer></script>`)}</pre>
+        <div class="list">
+          <div class="li"><span class="chip">2</span><div style="flex:1"><div class="t">메뉴 단추에 data-hc-menu</div><div class="s">누르면 통계 창이 열려요. 주인이 아니면 저절로 숨어요(연결 코드 v5).<br>자리: 왼쪽 메뉴 → 맨 아래 · 아래 탭만 → ⚙ 설정 서랍 «관리자» 칸 · 메뉴가 마땅치 않으면 떠 있는 단추 그대로</div></div></div>
+        </div>
+        <pre class="code">${esc(`<button type="button" data-hc-menu>접속 통계</button>`)}</pre>
+        <div class="s muted" style="font-size:var(--t6)">더: 주인이면 &lt;html&gt;에 hc-owner 표시가 붙어요 · 주인에게만 보일 묶음은 class="hc-only" · 자바스크립트로 열기는 window.hcOpenStats() · 화면이 많은 앱은 공통 파일에서 window.HC_MENU = true</div>
+        <div class="row" style="margin-top:8px"><button class="btn s" data-copy="${esc(`<script src="${SITE}connect.js" data-app="저장소이름" data-menu defer></script>`)}">${ms("content_copy")}메뉴형 연결 코드 복사</button></div>
+      </details>
       <div class="list" style="margin-top:8px">
         <div class="li"><span class="chip ok">3</span><div style="flex:1"><div class="t">매주 자동 점검</div><div class="s">월요일 아침마다 모든 사이트를 열어 보고 주간 점검에 자동으로 체크해요. 새 앱도 자동으로 포함돼요.</div></div></div>
       </div>

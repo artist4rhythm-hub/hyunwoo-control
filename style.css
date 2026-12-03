@@ -1,3 +1,4 @@
+/* v9 (2026-12-03): 새 앱 연결 안내 서랍(.hc-guide) */
 /* v8 (2026-12-02): 방문 환경 그래프(링·막대·앱별 기기 비율), 앱 고르기 칩 줄, 앱 통계 창(embed.html) — 맨 아래 v8 부분 */
 /* v6 (2026-12-02): 아이콘·앱 줄 규격 통일, 같은 크기 묶음 탭, 보기 바꾸기 단추, 표(접속 수·점검), 점검 카드, 주소록 묶음별 — 맨 아래 v6 부분 */
 /* v5 (2026-12-02): 홈 맨 위 한 줄 상태·오늘 할 일, 오른쪽 앱 서랍, 접속 수 화면(막대·숫자), 설정 서랍의 관리 단추 — 맨 아래 v5 부분 */
@@ -509,3 +510,8 @@ body.hs-embed.inline{background:transparent}
 @media (max-width:520px){.hs-mini{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .hs-foot{font-size:var(--t6);margin-top:18px;text-align:center;display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
 .hs-link{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;padding:6px 4px;text-decoration:none;min-height:32px}
+
+/* v9 (2026-12-03) 새 앱 연결 › 메뉴형 통계 단추 안내 */
+.hc-guide summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:38px}
+.hc-guide summary::-webkit-details-marker{display:none}
+.hc-guide[open] summary{margin-bottom:4px}

@@ -1,5 +1,9 @@
 /* =========================================================
-   관제탑 연결 코드  connect.js  v4  (2026-12-03)
+   관제탑 연결 코드  connect.js  v5  (2026-12-03)
+   - v5: 앱 메뉴 자리 정리용 보강(앱마다 따로 적을 것을 줄임)
+         · [data-hc-menu] 와 .hc-only 는 관제탑 주인이 아니면 자동으로 숨김, 인쇄 때도 숨김, 단추 글자 줄바꿈 안 함
+         · 앱 공통 자바스크립트(왼쪽 메뉴 파일 등)에서 window.HC_MENU = true 로 해도 data-menu 와 같은 뜻
+           (화면 파일이 많은 앱에서 연결 코드 줄을 하나하나 고치지 않아도 됨)
    - v4: 인쇄·PDF 저장 화면에는 통계 단추와 창이 나오지 않음(모든 앱 공통)
          · 앱이 자기 메뉴에 통계 자리를 두고 싶으면: 연결 코드에 data-menu 를 붙이고
            <script ... data-app="저장소이름" data-menu defer></script>
@@ -23,6 +27,14 @@
   var KEY = "AIzaSyCfsB-nG7j21-yWM1oiVOz4j2wnJ1ml2jE";
   var URL_ = "https://firestore.googleapis.com/v1/projects/hyunwoo-control/databases/(default)/documents/reports?key=" + KEY;
   var USE_MENU = !!(me && me.hasAttribute("data-menu"));
+  // v5: 앱 메뉴 자리 기본 규칙 — 주인이 아니면 숨김, 인쇄 때 숨김, 글자 줄바꿈 안 함
+  try {
+    var base = document.createElement("style"); base.id = "hc-base";
+    base.textContent = "html:not(.hc-owner) [data-hc-menu],html:not(.hc-owner) .hc-only{display:none!important}" +
+      "[data-hc-menu]{white-space:nowrap;cursor:pointer}" +
+      "@media print{[data-hc-menu],.hc-only,#hc-stats-btn,#hc-stats-pane{display:none!important}}";
+    (document.head || document.documentElement).appendChild(base);
+  } catch (e) {}
   var OWNER_H = "df6f9e85ed3ef543c9a0c413e984354d1053aa88eb7465f5720bdb80e9c6758a"; // 주인 계정 주소를 감춘 값(SHA-256)
 
   /* ---------- 방문 환경 ---------- */
@@ -135,7 +147,7 @@
     if (document.getElementById("hc-stats-btn")) return;
     var small = false; try { small = localStorage.getItem("hc_btn_small_" + app) === "1"; } catch (e) {}
     var st = document.createElement("style");
-    st.textContent = "@media print{#hc-stats-btn,#hc-stats-pane{display:none!important}}" + (USE_MENU ? "#hc-stats-btn{display:none!important}" : "") + "#hc-stats-btn{position:fixed;right:14px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:2147483000;width:46px;height:46px;border:0;border-radius:999px;background:#1E3932;color:#D4E9E2;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer;opacity:.92;transition:transform .15s,width .2s,opacity .2s;padding:0}" +
+    st.textContent = "@media print{#hc-stats-btn,#hc-stats-pane{display:none!important}}" + ((USE_MENU || window.HC_MENU === true) ? "#hc-stats-btn{display:none!important}" : "") + "#hc-stats-btn{position:fixed;right:14px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:2147483000;width:46px;height:46px;border:0;border-radius:999px;background:#1E3932;color:#D4E9E2;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer;opacity:.92;transition:transform .15s,width .2s,opacity .2s;padding:0}" +
       "#hc-stats-btn:active{transform:scale(.94)}#hc-stats-btn.small{width:14px;right:0;border-radius:10px 0 0 10px;opacity:.6}#hc-stats-btn.small svg{display:none}" +
       "#hc-stats-pane{position:fixed;inset:0;z-index:2147483001;display:none}#hc-stats-pane.on{display:block}" +
       "#hc-stats-pane .hc-scrim{position:absolute;inset:0;background:rgba(0,0,0,.35)}" +
