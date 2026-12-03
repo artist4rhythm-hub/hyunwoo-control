@@ -76,7 +76,7 @@ import { firebaseConfig, OWNER_EMAIL, GITHUB_USER } from "./firebase-config.js";
 import { CATALOG_VER, GROUPS, GROUP_SHORT, CATALOG, EXTERNAL_SITES, PAGES, ICONS as APP_ICONS } from "./catalog.js?v=7";
 import { aggregate, insightCards, detailCards, ring as hsRing, classify, DEV_NAME, UNKNOWN } from "./stats-core.js?v=1";
 
-const APP_VER = "v11.1";
+const APP_VER = "v11.2";
 const SITE = "https://artist4rhythm-hub.github.io/hyunwoo-control/";
 const REPO = "artist4rhythm-hub/hyunwoo-control";
 const fb = initializeApp(firebaseConfig);
@@ -294,7 +294,7 @@ function ownsReport(a, r) {
   return ownerOfReport(r)?.id === a.id;
 }
 /* 연결 코드를 넣었는지: 사이트에서 읽은 결과, 이름표, 실제로 들어온 기록 */
-const connOf = a => !!(a.scan?.connected || a.connected || appReports(a).length);
+const connOf = a => !!(a.scan?.connected || a.connected || (a.pageScan?.total && !(a.pageScan.missing || []).includes("index.html")) || appReports(a).length);
 function lastOpen(a) { return appReports(a).find(r => r.type === "open")?.at; }
 const errCountOf = a => appReports(a).filter(r => r.type === "error").length;
 function autoOf(a) {

@@ -15,8 +15,8 @@
          자료는 Firebase가 실시간으로 가져오므로 보관하지 않음.
    - 파일을 고치면 CACHE 이름의 숫자를 올려 주세요.
    ========================================================= */
-const CACHE = "hc-v11b";
-const SHELL = ["./", "index.html", "style.css?v=11", "app.js?v=11.1", "stats-core.js?v=1", "firebase-config.js", "catalog.js?v=7", "icon.svg", "icon-192.png", "manifest.webmanifest"];
+const CACHE = "hc-v11c";
+const SHELL = ["./", "index.html", "style.css?v=11", "app.js?v=11.2", "stats-core.js?v=1", "firebase-config.js", "catalog.js?v=7", "icon.svg", "icon-192.png", "manifest.webmanifest"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
