@@ -1,5 +1,6 @@
 /* =========================================================
-   앱 접속 통계 창  embed.js  v1  (2026-12-02)
+   앱 접속 통계 창  embed.js  v2  (2026-12-04)
+   - v2: 열람 횟수(다시 연 것 포함)·평균 머문 시간·다시 온 사람 비율을 요약 카드에 추가 (연결 코드 v7 기록부터)
    - v1: 처음 만듦. 주소 뒤 ?app=저장소이름 의 기록만 모아 그래프로 보여 줌
      · 숫자 요약 → 최근 14일 → 시간대 → 화면별 → 방문 환경(기기·여는 방법·나라·시간대·운영체제·브라우저·언어·들어온 경로)
      · 관제탑 주인 계정만 읽을 수 있음(보안 규칙이 지킴). 로그인 안 돼 있으면 로그인 단추
@@ -62,7 +63,10 @@ function pageName(page) {
 function draw() {
   const t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const since = period === "today" ? t0.getTime() : Date.now() - Number(period) * 86400000;
-  const opensAll = rows.filter(r => r.type === "open"), firsts = opensAll.filter(r => r.msg !== "page");
+  const viewsAll = rows.filter(r => r.type === "open"), opensAll = viewsAll.filter(r => r.msg !== "again"), firsts = opensAll.filter(r => !r.msg);
+  const stays = rows.filter(r => r.type === "stay"), stayAvg = stays.length && firsts.length ? Math.round(stays.reduce((t, r) => t + (Number(r.sec) || 0), 0) / firsts.length) : null;
+  const rk = firsts.filter(r => typeof r.ret === "boolean"), retPct = rk.length ? Math.round(rk.filter(r => r.ret).length / rk.length * 100) : null;
+  const dur = s => s < 60 ? s + "초" : Math.round(s / 60) + "분";
   const inP = r => (toDate(r.at)?.getTime() || 0) >= since;
   const op = firsts.filter(inP), pv = opensAll.filter(inP), errs = rows.filter(r => r.type === "error" && inP(r));
   const agg = aggregate(op);
@@ -74,7 +78,7 @@ function draw() {
     <div class="grid g4 hs-mini">
       <div class="card stat"><div class="lbl">${ms("today")}오늘</div><div class="num">${today}</div><div class="sub">오늘 연 기기</div></div>
       <div class="card stat"><div class="lbl">${ms("date_range")}최근 7일</div><div class="num">${d7}</div><div class="sub">하루 한 번씩 셈</div></div>
-      <div class="card stat"><div class="lbl">${ms("calendar_month")}최근 30일</div><div class="num">${firsts.length}</div><div class="sub">화면 열람 ${opensAll.length}회</div></div>
+      <div class="card stat"><div class="lbl">${ms("calendar_month")}최근 30일</div><div class="num">${firsts.length}</div><div class="sub">열람 ${viewsAll.length}회${stayAvg != null ? " · 머문 시간 " + dur(stayAvg) : ""}${retPct != null ? " · 다시 온 사람 " + retPct + "%" : ""}</div></div>
       <div class="card stat"><div class="lbl">${ms(errs.length ? "error" : "check_circle")}화면 오류</div><div class="num" style="color:${errs.length ? "var(--bad)" : "var(--ok)"}">${errs.length}</div><div class="sub">고른 기간</div></div></div>
     <div class="card" style="margin-top:14px"><div class="sec-title">${ms("bar_chart")}최근 14일</div>${dayBarsHtml(firsts)}</div>
     <div class="hs-grid" style="margin-top:14px">

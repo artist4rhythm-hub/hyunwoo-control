@@ -1,3 +1,4 @@
+/* v11 (2026-12-04): 오류 띠(.errband), 긴 흐름 두 겹 막대(.dbars.lt), 주간 보고서 얇은 막대·인쇄 */
 /* v9 (2026-12-03): 새 앱 연결 안내 서랍(.hc-guide) */
 /* v8 (2026-12-02): 방문 환경 그래프(링·막대·앱별 기기 비율), 앱 고르기 칩 줄, 앱 통계 창(embed.html) — 맨 아래 v8 부분 */
 /* v6 (2026-12-02): 아이콘·앱 줄 규격 통일, 같은 크기 묶음 탭, 보기 바꾸기 단추, 표(접속 수·점검), 점검 카드, 주소록 묶음별 — 맨 아래 v6 부분 */
@@ -515,3 +516,14 @@ body.hs-embed.inline{background:transparent}
 .hc-guide summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:38px}
 .hc-guide summary::-webkit-details-marker{display:none}
 .hc-guide[open] summary{margin-bottom:4px}
+
+/* v11 (2026-12-04) */
+.errband{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;border-color:var(--bad)}
+.errband .eb-ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad);flex:none}
+.errband .s{font-size:var(--t6);color:var(--text2);margin-top:2px}
+.dbars.lt>div>em{display:flex;align-items:flex-end;justify-content:center;gap:2px;font-style:normal;width:100%}
+.dbars.lt>div>em>i{width:42%;max-width:16px;background:var(--accent)}
+.dbars.lt>div>em>i.v{opacity:.28}
+.dbars.lt>div>em>i.now{background:var(--gold)}
+.bar.thin{height:4px;margin-top:3px}
+@media print{#nav,.nav,.topbar,.seg,.btn,#toast{display:none!important}body{background:#fff}.card{box-shadow:none;break-inside:avoid}}

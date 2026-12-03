@@ -1,5 +1,9 @@
 /* =========================================================
-   관제탑 연결 코드  connect.js  v6  (2026-12-03)
+   관제탑 연결 코드  connect.js  v7  (2026-12-04)
+   - v7: 열람 횟수·머문 시간·다시 온 사람
+         · 같은 화면을 다시 열면 '다시 열람'을 보냄(30분에 한 번까지) → 사람 수와 열람 수를 따로 봄
+         · 처음 온 기기인지 다시 온 기기인지(ret) 함께 보냄 — 기기 안 표시로만 셈, 누구인지는 모름
+         · 화면이 보인 시간(초)을 화면을 떠날 때 보냄(5초 넘을 때만, 한 번에 최대 30분)
    - v6: '하루'를 그 기기의 날짜로 셈(전에는 세계 표준시라 한국에서는 아침 9시에 날이 바뀌었음)
    - v5: 앱 메뉴 자리 정리용 보강(앱마다 따로 적을 것을 줄임)
          · [data-hc-menu] 와 .hc-only 는 관제탑 주인이 아니면 자동으로 숨김, 인쇄 때도 숨김, 단추 글자 줄바꿈 안 함
@@ -54,7 +58,8 @@
     return { dev: dev, tz: tz.slice(0, 40), lang: String(navigator.language || "").slice(0, 20), ref: ref.slice(0, 60), scr: (w + "x" + h).slice(0, 20), pwa: pwa };
   }
   var E = env();
-  function send(type, msg, old) {
+  var RET = false; try { var kf = "hc_first_" + app, td = new Date().toDateString(), fv = localStorage.getItem(kf); if (!fv) localStorage.setItem(kf, td); else RET = fv !== td; } catch (e) {}
+  function send(type, msg, old, extra) {
     try {
       var f = {
         app: { stringValue: app }, type: { stringValue: type },
@@ -66,11 +71,13 @@
       if (!useOld) {
         f.dev = { stringValue: E.dev }; f.tz = { stringValue: E.tz }; f.lang = { stringValue: E.lang };
         f.ref = { stringValue: E.ref }; f.scr = { stringValue: E.scr }; f.pwa = { booleanValue: E.pwa };
+        if (type === "open") f.ret = { booleanValue: RET };
+        if (type === "stay") f.sec = { integerValue: String(extra || 0) };
       }
       fetch(URL_, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields: f }), keepalive: true })
         .then(function (r) {
           // 보안 규칙이 아직 옛것이면(새 칸을 막음) 예전 방식으로 한 번 더
-          if (!useOld && (r.status === 400 || r.status === 403)) { try { sessionStorage.setItem("hc_old", "1"); } catch (e) {} send(type, msg, true); }
+          if (!useOld && (r.status === 400 || r.status === 403)) { try { sessionStorage.setItem("hc_old", "1"); } catch (e) {} if (type !== "stay") send(type, msg, true); }
         }).catch(function () {});
     } catch (e) {}
   }
@@ -79,7 +86,13 @@
     var n0 = new Date(), d = n0.getFullYear() + "-" + ("0" + (n0.getMonth() + 1)).slice(-2) + "-" + ("0" + n0.getDate()).slice(-2), path = (location.pathname + location.hash).slice(0, 120);
     try {
       var kp = "hc_seenp_" + app + "_" + path, ka = "hc_seen_" + app;
-      if (localStorage.getItem(kp) === d) return;
+      if (localStorage.getItem(kp) === d) {
+        var kg = "hc_ag_" + app + "_" + path, last = Number(localStorage.getItem(kg) || 0), now = Date.now();
+        if (!last) { localStorage.setItem(kg, String(now)); return; }
+        if (now - last >= 30 * 60000) { localStorage.setItem(kg, String(now)); send("open", "again"); }
+        return;
+      }
+      try { localStorage.setItem("hc_ag_" + app + "_" + path, String(Date.now())); } catch (e2) {}
       localStorage.setItem(kp, d);
       var first = localStorage.getItem(ka) !== d;
       if (first) localStorage.setItem(ka, d);
@@ -88,6 +101,14 @@
   }
   seen();
   window.addEventListener("hashchange", seen);
+  // v7: 머문 시간 — 화면이 보인 동안만 재고, 가려지거나 떠날 때 보냄
+  var t0 = document.visibilityState === "hidden" ? 0 : Date.now(), stays = 0;
+  function stay() {
+    if (!t0) return; var sec = Math.round((Date.now() - t0) / 1000); t0 = 0;
+    if (sec >= 5 && stays++ < 6) send("stay", "", false, Math.min(sec, 1800));
+  }
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") stay(); else t0 = Date.now(); });
+  window.addEventListener("pagehide", stay);
   // 화면 오류 (한 번 열 때 최대 5개)
   var n = 0;
   window.addEventListener("error", function (e) {

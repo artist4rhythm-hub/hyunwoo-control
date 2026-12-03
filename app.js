@@ -45,6 +45,13 @@
      · Cloudflare Pages(*.pages.dev) 사이트도 앱 정보(이름·아이콘·연결 코드·화면)를 읽어 옴
      · 이름표(catalog.js)의 앱 정보(facts: 버전·Firebase·보안 규칙·관리자 화면)를 한 번 채워 넣음
      · 앱 정보에 '보안 규칙 버전'·'관리자 화면' 칸 추가 (앱 고치기에서 직접 바꿀 수 있음)
+   - v11 (2026-12-04)
+     · 열람 횟수: 사람 수(하루 한 번) 옆에 열람 횟수(다시 연 것 포함)를 함께 보여 줌 (연결 코드 v7부터 쌓임)
+     · 머문 시간·다시 온 사람: 앱별 서랍과 연결 상태 표에 평균 머문 시간, 다시 온 사람 비율
+     · 하루 요약: 지난 날의 기록을 날마다 간추려 보관(daily) → '긴 흐름(주별)' 그래프, 기록이 쌓여도 가볍게
+     · 접속 수 › 새 보기 '주간 보고서': 지난 7일과 그 전 7일을 견줌(사람·열람·오류, 늘어난 앱·조용한 앱), 인쇄·글 복사
+     · 오류 알림: 홈 맨 위에 최근 24시간 화면 오류 띠, 관제탑이 열려 있는 동안 새 오류가 오면 알림(설정에서 켬)
+     · 빠진 화면 점검: 저장소의 화면 파일을 모두 읽어 연결 코드가 빠진 화면을 연결 상태 표에 표시(주 1회 자동·직접 누르기)
    - v10 (2026-12-03)
      · 접속 수 › 새 보기 '연결 상태': 앱마다 기록이 잘 들어오는지(잘 들어옴·조용함·코드 없음), 마지막 접속, 오늘·7일, 본 화면 수, 오류 수를 한 표로
      · 앱별 접속 서랍과 연결 상태 표에 '자세히' 단추 → 그 앱만의 통계 화면(embed.html)
@@ -69,7 +76,7 @@ import { firebaseConfig, OWNER_EMAIL, GITHUB_USER } from "./firebase-config.js";
 import { CATALOG_VER, GROUPS, GROUP_SHORT, CATALOG, EXTERNAL_SITES, PAGES, ICONS as APP_ICONS } from "./catalog.js?v=7";
 import { aggregate, insightCards, detailCards, ring as hsRing, classify, DEV_NAME, UNKNOWN } from "./stats-core.js?v=1";
 
-const APP_VER = "v10";
+const APP_VER = "v11";
 const SITE = "https://artist4rhythm-hub.github.io/hyunwoo-control/";
 const REPO = "artist4rhythm-hub/hyunwoo-control";
 const fb = initializeApp(firebaseConfig);
@@ -219,8 +226,9 @@ function listen() {
     if (!startedUp && !qs.metadata.fromCache) { startedUp = true; setTimeout(startup, 300); }
   }, reportErr));
   const since = Timestamp.fromMillis(Date.now() - 7 * 86400000);
-  S.unsub.push(onSnapshot(query(collection(db, "reports"), where("at", ">=", since), orderBy("at", "desc"), limit(1000)), qs => {
-    S.reports = qs.docs.map(d => ({ id: d.id, ...d.data() })); rerender();
+  S.unsub.push(onSnapshot(query(collection(db, "reports"), where("at", ">=", since), orderBy("at", "desc"), limit(3000)), qs => {
+    const fresh = qs.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => r.type !== "stay" && r.msg !== "again");
+    notifyNewErrors(fresh); S.reports = fresh; rerender();
   }, () => {}));
   S.unsub.push(onSnapshot(doc(db, "weeks", WID), d => { S.week = d.exists() ? (d.data().apps || {}) : {}; rerender(); }, reportErr));
   S.unsub.push(onSnapshot(query(collection(db, "weeks"), orderBy("wid", "desc"), limit(8)), qs => { S.weeks = qs.docs.map(d => d.data()); rerender(); }, reportErr));
@@ -364,7 +372,7 @@ function viewHome() {
   const done = act.length - undone.length;
   const pct = act.length ? Math.round(done / act.length * 100) : 0;
   const nBad = todo.filter(t => t.sev === "bad").length;
-  const opens = S.reports.filter(r => r.type === "open" && r.msg !== "page");
+  const opens = S.reports.filter(r => r.type === "open" && !r.msg);
   const today = opens.filter(r => toDate(r.at) >= startOfToday()).length;
 
   /* 1) 맨 위 한 줄 상태 */
@@ -374,7 +382,7 @@ function viewHome() {
     warn: ["error", `살펴볼 앱 ${todo.length}개`, "급하지는 않지만 한번 봐 주세요."],
     bad: ["report", `바로 볼 앱 ${nBad}개`, `응답이 없거나 오류가 난 앱이 있어요.${todo.length > nBad ? ` 그 밖에 ${todo.length - nBad}개` : ""}`],
   }[state];
-  let out = `<section class="hero ${state}">
+  let out = errBanner() + `<section class="hero ${state}">
     <div class="hero-ico">${ms(head[0])}</div>
     <div class="hero-txt"><b>${head[1]}</b><span>${head[2]}</span></div>
     <div class="hero-nums">
@@ -1098,6 +1106,9 @@ async function act(a, id) {
     case "todoall": todoAll = !todoAll; return render();
     case "memo": return memoDlg(id);
     case "visload": return loadVisits(true);
+    case "pagescan": return scanPages(true);
+    case "printrep": return window.print();
+    case "notifyon": return enableNotify();
     case "rescan": toast("앱 정보를 다시 읽는 중…"); return scanStale(true).then(n => toast(`${n}개 앱 정보를 다시 읽었어요.`)).catch(reportErr);
     case "backupnow": return backupNow(false).catch(e => { reportErr(e); toast("백업하지 못했어요."); });
     case "addext": return editApp(null, { hosting: "external" });
@@ -1291,7 +1302,7 @@ function openAppSide(id) {
 function drawAppSide(a) {
   const body = $("#sideBody"), top = body.scrollTop;
   const p = problemsOf(a), it = appCheck(a.id), n = checkCount(a.id);
-  const opens = appReports(a).filter(r => r.type === "open" && r.msg !== "page");
+  const opens = appReports(a).filter(r => r.type === "open" && !r.msg);
   const today = opens.filter(r => toDate(r.at) >= startOfToday()).length;
   body.innerHTML = `<div class="side-app">
     <div class="row" style="gap:12px;flex-wrap:nowrap">${appIco(a, "lg")}
@@ -1316,7 +1327,7 @@ function drawAppSide(a) {
    접속 수 — 앱마다 오늘·7일·30일·지금까지, 서랍을 열면 화면별
    (연결 코드 connect.js가 보내는 '열림'을 셈. 같은 기기에서 하루에 여러 번 열어도 한 번)
    ========================================================= */
-const V = { at: 0, loading: false, rows: [], total: {}, totalById: {}, err: "" };
+const V = { at: 0, loading: false, rows: [], all: [], stay: [], daily: {}, total: {}, totalById: {}, err: "" };
 const visKey = r => String(r.app || "").toLowerCase();
 async function loadVisits(force) {
   if (V.loading || (!force && V.at && Date.now() - V.at < 10 * 60000)) return;
@@ -1324,8 +1335,12 @@ async function loadVisits(force) {
   V.loading = true; V.err = ""; if (S.view === "visits") rerender();
   try {
     const since = Timestamp.fromMillis(Date.now() - 30 * 86400000);
-    const qs = await getDocs(query(collection(db, "reports"), where("at", ">=", since), orderBy("at", "desc"), limit(5000)));
-    V.rows = qs.docs.map(d => d.data()).filter(r => r.type === "open");
+    const qs = await getDocs(query(collection(db, "reports"), where("at", ">=", since), orderBy("at", "desc"), limit(20000)));
+    const docs = qs.docs.map(d => d.data());
+    V.all = docs.filter(r => r.type === "open");              // 열람(다시 연 것 포함)
+    V.rows = V.all.filter(r => r.msg !== "again");             // 화면마다 하루 한 번
+    V.stay = docs.filter(r => r.type === "stay");
+    V.errs = docs.filter(r => r.type === "error");
     // 지금까지 전체: 앱마다 '열림' 수만 세어 옴(기록을 다 내려받지 않음)
     const names = new Set(V.rows.map(r => String(r.app || "")));
     liveApps().forEach(a => { if (a.repo) names.add(a.repo); names.add(appKey(a)); });
@@ -1340,13 +1355,15 @@ async function loadVisits(force) {
     const byId = {};
     for (const k of Object.keys(tot)) {
       const list = sharers(k); if (list.length < 2) continue;
-      const mine = V.rows.filter(r => String(r.app || "").toLowerCase() === k && r.msg !== "page");
+      const mine = V.rows.filter(r => String(r.app || "").toLowerCase() === k && !r.msg);
       const cnt = {}; list.forEach(x => { cnt[x.id] = 0; });
       mine.forEach(r => { const o = ownerOfReport(r); if (o && o.id in cnt) cnt[o.id]++; });
       const older = Math.max(0, tot[k] - mine.length);
       list.forEach(x => { byId[x.id] = cnt[x.id] + (mine.length ? Math.round(older * cnt[x.id] / mine.length) : Math.round(older / list.length)); });
     }
     V.total = tot; V.totalById = byId; V.at = Date.now();
+    rollupDaily().then(() => { if (S.view === "visits") rerender(); }).catch(e => console.warn("하루 요약 실패", e));
+    if (Date.now() - (S.settings.lastPageScan || 0) > 7 * 86400000) scanPages().catch(() => {});
   } catch (e) { V.err = "접속 기록을 불러오지 못했어요."; reportErr(e); }
   V.loading = false; if (S.view === "visits") rerender();
 }
@@ -1371,33 +1388,39 @@ function viewVisits() {
   const apps = liveApps(), d0 = startOfToday(), w7 = Date.now() - 7 * 86400000;
   const byApp = new Map();
   V.rows.forEach(r => { const o = ownerOfReport(r), k = o ? o.id : "?" + visKey(r); if (!byApp.has(k)) byApp.set(k, []); byApp.get(k).push(r); });
+  const group = list => { const m = new Map(); list.forEach(r => { const o = ownerOfReport(r); if (!o) return; if (!m.has(o.id)) m.set(o.id, []); m.get(o.id).push(r); }); return m; };
+  const allBy = group(V.all), stayBy = group(V.stay);
   const stats = apps.map(a => {
-    const rs = byApp.get(a.id) || [], op = rs.filter(r => r.msg !== "page");
-    return { a, rs, op, today: op.filter(r => toDate(r.at) >= d0).length, d7: op.filter(r => toDate(r.at) >= w7).length, d30: op.length, total: a.id in V.totalById ? (V.totalById[a.id] ?? undefined) : V.total[appKey(a)] };
+    const rs = byApp.get(a.id) || [], op = rs.filter(r => !r.msg);
+    const va = allBy.get(a.id) || [], sv = stayBy.get(a.id) || [], rk = op.filter(r => typeof r.ret === "boolean");
+    return { a, rs, op, va, vToday: va.filter(r => toDate(r.at) >= d0).length, v7: va.filter(r => toDate(r.at) >= w7).length, v30: va.length,
+      stayAvg: sv.length && op.length ? Math.round(sv.reduce((t, r) => t + (Number(r.sec) || 0), 0) / op.length) : null,
+      retPct: rk.length ? Math.round(rk.filter(r => r.ret).length / rk.length * 100) : null, today: op.filter(r => toDate(r.at) >= d0).length, d7: op.filter(r => toDate(r.at) >= w7).length, d30: op.length, total: a.id in V.totalById ? (V.totalById[a.id] ?? undefined) : V.total[appKey(a)] };
   });
   const used = stats.filter(x => x.d30 || x.total).sort((x, y) => y.d30 - x.d30 || (y.total || 0) - (x.total || 0));
   const quiet = stats.filter(x => !x.d30 && !x.total);
-  const allOp = V.rows.filter(r => r.msg !== "page");
+  const allOp = V.rows.filter(r => !r.msg);
   const sum = k => stats.reduce((t, x) => t + (x[k] || 0), 0);
   const hasTotal = Object.keys(V.total).length > 0;
   const max30 = Math.max(1, ...used.map(x => x.d30));
   const loading = V.loading && !V.at;
 
-  const head = `<div class="row" style="margin-bottom:14px">${viewSwitch("visits", [["list", "앱별 목록", "view_list"], ["table", "표로 보기", "table_chart"], ["who", "방문 환경", "travel_explore"], ["status", "연결 상태", "sensors"]])}
+  const head = `<div class="row" style="margin-bottom:14px">${viewSwitch("visits", [["list", "앱별 목록", "view_list"], ["table", "표로 보기", "table_chart"], ["who", "방문 환경", "travel_explore"], ["status", "연결 상태", "sensors"], ["report", "주간 보고서", "summarize"]])}
     <span class="muted" style="font-size:var(--t6)">${V.loading ? "불러오는 중…" : V.at ? `불러온 때: ${fmtTime(V.at)}` : ""} ${info("앱에 연결 코드를 넣으면 접속이 쌓여요. 같은 기기에서 하루에 여러 번 열어도 한 번으로 셉니다. 화면별 숫자는 화면마다 하루 한 번씩 셉니다.")}</span>
     <span class="spacer"></span><button class="btn s" data-act="visload" ${V.loading ? "disabled" : ""}>${ms("refresh")}새로 불러오기</button></div>`;
   if (V.err && !V.at) return head + `<div class="card">${empty(V.err)}</div>`;
   if (loading) return head + `<div class="card">${empty("접속 기록을 불러오는 중이에요…")}</div>`;
 
   let out = head + `<div class="grid g4">
-    ${stat("today", "오늘", sum("today"), "오늘 열린 횟수")}
-    ${stat("date_range", "최근 7일", sum("d7"), "하루 한 번씩 셈")}
+    ${stat("today", "오늘", sum("today"), `사람 수 · 열람 ${sum("vToday")}회`)}
+    ${stat("date_range", "최근 7일", sum("d7"), `사람 수 · 열람 ${sum("v7")}회`)}
     ${stat("calendar_month", "최근 30일", sum("d30"), `${used.length}개 앱에서`)}
     ${stat("all_inclusive", "지금까지 전체", hasTotal ? sum("total") : "-", "연결 코드를 넣은 뒤부터")}</div>`;
   if (viewOf("visits", "list") === "table") return out + `<div style="margin-top:14px">${visTables(stats)}</div>`;
   if (viewOf("visits", "list") === "who") return head + visWho(stats);
   if (viewOf("visits", "list") === "status") return head + visStatus(stats);
-  out += `<div class="card" style="margin-top:14px"><div class="sec-title">${ms("bar_chart")}최근 14일 전체 접속</div>${dayBars(allOp)}</div>
+  if (viewOf("visits", "list") === "report") return head + visReport(stats);
+  out += `<div class="card" style="margin-top:14px"><div class="sec-title">${ms("bar_chart")}최근 14일 전체 접속</div>${dayBars(allOp)}</div>${longTrend()}
   <div class="sec-title" style="margin-top:22px">${ms("leaderboard")}앱별 접속 수 <span class="muted" style="font-weight:400;font-size:var(--t6)">많은 순 · 누르면 화면별 숫자</span></div>`;
   out += used.length ? used.map(x => visDrawer(x, max30)).join("")
     : `<div class="card">${empty("아직 들어온 접속 기록이 없어요. 앱에 연결 코드를 넣으면 여기에 쌓여요.")}</div>`;
@@ -1413,6 +1436,115 @@ function viewVisits() {
             ${connOf(x.a) ? "" : `<button class="btn s" data-copy="${esc(line)}">${ms("content_copy")}연결 코드 복사</button>`}</div>`; }).join("")}</div></div></details>`;
   }
   return out;
+}
+/* ---------- v11: 머문 시간 글자, 오류 알림, 하루 요약, 빠진 화면 점검, 주간 보고서 ---------- */
+const fmtDur = s => s < 60 ? `${s}초` : s < 3600 ? `${Math.round(s / 60)}분` : `${(s / 3600).toFixed(1)}시간`;
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/* 홈 맨 위: 최근 24시간 화면 오류 */
+function errBanner() {
+  const since = Date.now() - 86400000, m = new Map();
+  S.reports.forEach(r => { if (r.type !== "error" || (toDate(r.at)?.getTime() || 0) < since) return; const o = ownerOfReport(r); const k = o ? o.name : String(r.app || "?"); m.set(k, (m.get(k) || 0) + 1); });
+  if (!m.size) return "";
+  const list = [...m].sort((a, b) => b[1] - a[1]), n = list.reduce((t, x) => t + x[1], 0);
+  const canAsk = "Notification" in window && Notification.permission === "default";
+  return `<section class="card errband"><span class="eb-ico">${ms("notification_important")}</span>
+    <div style="flex:1;min-width:0"><b>최근 24시간 화면 오류 ${n}건</b><div class="s">${list.slice(0, 4).map(([k, c]) => `${esc(k)} ${c}`).join(" · ")}${list.length > 4 ? ` · 그 밖에 ${list.length - 4}개 앱` : ""}</div></div>
+    ${canAsk ? `<button class="btn s" data-act="notifyon">${ms("notifications_active")}새 오류 알림 켜기</button>` : ""}
+    <button class="btn s" data-go2="visits">${ms("sensors")}연결 상태 보기</button></section>`;
+}
+async function enableNotify() { try { const p = await Notification.requestPermission(); toast(p === "granted" ? "관제탑이 열려 있는 동안 새 오류가 오면 알려 드려요." : "알림이 꺼져 있어요. 브라우저 설정에서 켤 수 있어요."); } catch (e) {} render(); }
+let _errSeen = null;
+function notifyNewErrors(list) {
+  const ids = new Set(list.filter(r => r.type === "error").map(r => r.id));
+  if (_errSeen && "Notification" in window && Notification.permission === "granted") {
+    const fresh = list.filter(r => r.type === "error" && !_errSeen.has(r.id));
+    if (fresh.length) { try { new Notification(`관제탑: 화면 오류 ${fresh.length}건`, { body: `${fresh[0].app} — ${String(fresh[0].msg || "").slice(0, 80)}`, icon: "icon-192.png", tag: "hc-err" }); } catch (e) {} }
+  }
+  _errSeen = ids;
+}
+/* 하루 요약: 지난 날(어제~28일 전)의 기록을 날마다 간추려 daily/날짜 문서로 보관 */
+async function rollupDaily() {
+  const from = new Date(startOfToday().getTime() - 400 * 86400000);
+  const qs = await getDocs(query(collection(db, "daily"), where("date", ">=", ymd(from)), orderBy("date", "desc"), limit(400)));
+  const have = {}; qs.docs.forEach(d => { have[d.id] = d.data(); });
+  const dayOf = r => { const t = toDate(r.at); return t ? ymd(t) : ""; };
+  const by = {}; const put = (r, kind) => { const d = dayOf(r); if (!d) return; const o = ownerOfReport(r); const id = o ? o.id : "?" + String(r.app || "").toLowerCase();
+    const day = by[d] || (by[d] = {}); const x = day[id] || (day[id] = { n: o ? o.name : String(r.app || ""), p: 0, v: 0, e: 0, s: 0, r: 0, h: Array(24).fill(0) });
+    if (kind === "open") { x.v++; if (!r.msg) { x.p++; x.h[toDate(r.at).getHours()]++; if (r.ret === true) x.r++; } } else if (kind === "stay") x.s += Number(r.sec) || 0; else x.e++; };
+  V.all.forEach(r => put(r, "open")); V.stay.forEach(r => put(r, "stay")); (V.errs || []).forEach(r => put(r, "error"));
+  const t0 = startOfToday().getTime();
+  for (let i = 1; i <= 28; i++) {
+    const d = ymd(new Date(t0 - i * 86400000)); if (have[d] || !by[d]) continue;
+    const apps = by[d], tot = Object.values(apps).reduce((t, x) => ({ p: t.p + x.p, v: t.v + x.v, e: t.e + x.e }), { p: 0, v: 0, e: 0 });
+    const data = { date: d, apps, tot, at: serverTimestamp() };
+    await setDoc(doc(db, "daily", d), data); have[d] = data;
+  }
+  // 오늘은 저장하지 않고 화면에서만 씀
+  const td = ymd(new Date()); if (by[td]) have[td] = { date: td, apps: by[td], tot: Object.values(by[td]).reduce((t, x) => ({ p: t.p + x.p, v: t.v + x.v, e: t.e + x.e }), { p: 0, v: 0, e: 0 }) };
+  V.daily = have;
+}
+/* 긴 흐름: 주별 사람 수·열람 수 (하루 요약에서) */
+function longTrend() {
+  const days = Object.keys(V.daily || {}); if (days.length < 2) return "";
+  const t0 = startOfToday().getTime(), W = 12, wk = Array.from({ length: W }, () => ({ p: 0, v: 0 }));
+  days.forEach(d => { const k = Math.floor((t0 - new Date(d + "T00:00:00").getTime()) / (7 * 86400000)); if (k >= 0 && k < W) { wk[W - 1 - k].p += V.daily[d].tot?.p || 0; wk[W - 1 - k].v += V.daily[d].tot?.v || 0; } });
+  const max = Math.max(1, ...wk.map(w => w.v));
+  return `<div class="card" style="margin-top:14px"><div class="sec-title">${ms("timeline")}긴 흐름 <span class="muted" style="font-weight:400;font-size:var(--t6)">최근 12주 · 진한 막대 사람 수, 옅은 막대 열람 수</span> ${info("지난 날의 기록을 날마다 간추려 보관한 '하루 요약'으로 그려요. 30일이 넘은 흐름도 여기서 볼 수 있어요. 요약 " + days.length + "일치 보관 중.")}</div>
+    <div class="dbars lt" style="height:124px">${wk.map((w, i) => { const d = new Date(t0 - (W - 1 - i) * 7 * 86400000);
+      return `<div title="${d.getMonth() + 1}/${d.getDate()} 주 · 사람 ${w.p} · 열람 ${w.v}"><span>${w.p || ""}</span><em><i class="v" style="height:${Math.max(3, w.v / max * 90)}px"></i><i style="height:${Math.max(3, w.p / max * 90)}px" class="${i === W - 1 ? "now" : ""}"></i></em><small>${d.getMonth() + 1}/${d.getDate()}</small></div>`; }).join("")}</div></div>`;
+}
+/* 빠진 화면 점검: GitHub 저장소의 html 파일을 모두 읽어 연결 코드가 없는 화면을 찾음 */
+let _pageScanning = false;
+const PAGE_SKIP = /^(privacy|terms|404|gcal-done|icontest|export-old|google[0-9a-f]+)/i;
+async function scanPages(manual) {
+  if (_pageScanning) return; _pageScanning = true; if (manual) rerender();
+  let done = 0, miss = 0;
+  try {
+    const user = S.settings.ghUser || GITHUB_USER, host = `https://${user}.github.io/`;
+    for (const a of liveApps().filter(x => x.repo && (x.hosting || "github") === "github" && String(x.url || "").startsWith(host))) {
+      try {
+        const r = await fetch(`https://api.github.com/repos/${user}/${a.repo}/contents/`); if (!r.ok) continue;
+        const files = (await r.json()).filter(f => f.type === "file" && /\.html?$/i.test(f.name) && !PAGE_SKIP.test(f.name)).map(f => f.name);
+        const missing = [];
+        for (const f of files) { try { const t = await (await fetch(`${host}${a.repo}/${f}`, { cache: "no-store" })).text(); if (t && !/hyunwoo-control\/connect\.js/.test(t)) missing.push(f); } catch (e) {} }
+        await updateDoc(doc(db, "apps", a.id), { pageScan: { at: Date.now(), total: files.length, missing } }); done++; miss += missing.length;
+      } catch (e) { console.warn("화면 점검 실패:", a.name, e); }
+    }
+    saveSettings({ lastPageScan: Date.now() });
+    if (manual) toast(`화면 점검 끝: 앱 ${done}개 · 연결 코드가 빠진 화면 ${miss}개`);
+  } finally { _pageScanning = false; rerender(); }
+}
+/* 주간 보고서: 지난 7일과 그 전 7일 */
+function visReport(stats) {
+  const now = Date.now(), a7 = now - 7 * 86400000, b7 = now - 14 * 86400000;
+  const inA = r => (toDate(r.at)?.getTime() || 0) >= a7, inB = r => { const t = toDate(r.at)?.getTime() || 0; return t >= b7 && t < a7; };
+  const rows = stats.map(x => ({ x, pa: x.op.filter(inA).length, pb: x.op.filter(inB).length, va: x.va.filter(inA).length, vb: x.va.filter(inB).length })).filter(r => r.pa || r.pb);
+  const errs = (V.errs || []), ea = errs.filter(inA).length, eb = errs.filter(inB).length;
+  const S2 = k => rows.reduce((t, r) => t + r[k], 0), pa = S2("pa"), pb = S2("pb"), va = S2("va"), vb = S2("vb");
+  const delta = (a, b) => { if (!b) return a ? `<span class="chip ok">새로</span>` : ""; const d = Math.round((a - b) / b * 100); return `<span class="chip ${d > 0 ? "ok" : d < 0 ? "bad" : ""}">${d > 0 ? "▲" : d < 0 ? "▼" : "–"} ${Math.abs(d)}%</span>`; };
+  const up = [...rows].sort((p, q) => (q.pa - q.pb) - (p.pa - p.pb)).filter(r => r.pa > r.pb).slice(0, 5);
+  const down = [...rows].sort((p, q) => (p.pa - p.pb) - (q.pa - q.pb)).filter(r => r.pa < r.pb).slice(0, 5);
+  const quiet = stats.filter(x => x.a.status !== "paused" && connOf(x.a) && !x.op.some(inA));
+  const top = [...rows].sort((p, q) => q.pa - p.pa).slice(0, 8), tmax = Math.max(1, ...top.map(r => Math.max(r.pa, r.pb)));
+  const d1 = new Date(a7), d2 = new Date(now), span = `${d1.getMonth() + 1}/${d1.getDate()} ~ ${d2.getMonth() + 1}/${d2.getDate()}`;
+  const text = [`[관제탑 주간 보고서] ${span}`, `사람 ${pa}명(전주 ${pb}) · 열람 ${va}회(전주 ${vb}) · 화면 오류 ${ea}건(전주 ${eb})`,
+    `많이 쓴 앱: ${top.slice(0, 5).map(r => `${r.x.a.name} ${r.pa}`).join(", ") || "-"}`, `늘어난 앱: ${up.map(r => `${r.x.a.name} +${r.pa - r.pb}`).join(", ") || "-"}`,
+    `줄어든 앱: ${down.map(r => `${r.x.a.name} ${r.pa - r.pb}`).join(", ") || "-"}`, `조용한 앱(7일간 방문 없음): ${quiet.map(x => x.a.name).join(", ") || "없음"}`].join("\n");
+  const li = (r, sign) => `<div class="li">${appIco(r.x.a, "sm")}<div style="flex:1;min-width:0"><div class="t">${esc(r.x.a.name)}</div><div class="s">지난주 ${r.pb} → 이번 주 ${r.pa}</div></div><span class="chip ${sign > 0 ? "ok" : "bad"}">${sign > 0 ? "+" : ""}${r.pa - r.pb}</span></div>`;
+  return `<div class="row" style="margin-bottom:10px"><div class="sec-title" style="margin:0">${ms("summarize")}주간 보고서 <span class="muted" style="font-weight:400;font-size:var(--t6)">${span} · 그 전 7일과 견줌</span></div><span class="spacer"></span>
+      <button class="btn s" data-copy="${esc(text)}">${ms("content_copy")}글로 복사</button><button class="btn s" data-act="printrep">${ms("print")}인쇄·PDF</button></div>
+    <div class="grid g4">
+      <div class="card stat"><div class="lbl">${ms("group")}사람</div><div class="num">${pa}</div><div class="sub">전주 ${pb} ${delta(pa, pb)}</div></div>
+      <div class="card stat"><div class="lbl">${ms("visibility")}열람</div><div class="num">${va}</div><div class="sub">전주 ${vb} ${delta(va, vb)}</div></div>
+      <div class="card stat"><div class="lbl">${ms("apps")}쓰인 앱</div><div class="num">${rows.filter(r => r.pa).length}</div><div class="sub">조용한 앱 ${quiet.length}개</div></div>
+      <div class="card stat"><div class="lbl">${ms("bug_report")}화면 오류</div><div class="num" style="color:${ea ? "var(--bad)" : "var(--ok)"}">${ea}</div><div class="sub">전주 ${eb}</div></div></div>
+    <div class="card" style="margin-top:14px"><div class="sec-title">${ms("leaderboard")}많이 쓴 앱 <span class="muted" style="font-weight:400;font-size:var(--t6)">진한 막대 이번 주 · 옅은 막대 지난주</span></div>
+      ${top.length ? `<div class="bars">${top.map(r => `<div><div class="bl"><span>${esc(r.x.a.name)}</span><span>${r.pa} <small class="muted">전주 ${r.pb}</small></span></div><div class="bar"><i style="width:${r.pa / tmax * 100}%"></i></div><div class="bar thin"><i style="width:${r.pb / tmax * 100}%;opacity:.35"></i></div></div>`).join("")}</div>` : empty("이번 주에 들어온 기록이 없어요.")}</div>
+    <div class="hs-grid" style="margin-top:14px">
+      <div class="card"><div class="sec-title">${ms("trending_up")}늘어난 앱</div>${up.length ? `<div class="list">${up.map(r => li(r, 1)).join("")}</div>` : `<p class="hs-empty">지난주보다 늘어난 앱이 없어요.</p>`}</div>
+      <div class="card"><div class="sec-title">${ms("trending_down")}줄어든 앱</div>${down.length ? `<div class="list">${down.map(r => li(r, -1)).join("")}</div>` : `<p class="hs-empty">지난주보다 줄어든 앱이 없어요.</p>`}</div></div>
+    <div class="card" style="margin-top:14px"><div class="sec-title">${ms("bedtime")}조용한 앱 <span class="muted" style="font-weight:400;font-size:var(--t6)">연결 코드는 있는데 7일간 방문 없음</span></div>
+      ${quiet.length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${quiet.map(x => `<span class="chip">${esc(x.a.name)}</span>`).join("")}</div>` : `<p class="hs-empty">모든 앱에 방문이 있었어요.</p>`}</div>`;
 }
 /* ---------- 접속 수: 연결 상태 (v10) ---------- */
 const statsUrl = a => `${SITE}embed.html?app=${encodeURIComponent(a.repo || appKey(a))}`;
@@ -1430,11 +1562,14 @@ function visStatus(stats) {
     ${stat("bedtime", "조용함", n("quiet"), "코드는 있는데 7일간 방문 없음")}
     ${stat("link_off", "코드 없음", n("none"), "연결 코드를 넣어야 셈")}
     ${stat("bug_report", "화면 오류", rows.reduce((t, r) => t + r.err, 0), "최근 들어온 오류")}</div>
+    <div class="row" style="margin-top:12px"><span class="muted" style="font-size:var(--t6)">${ms("find_in_page")} 빠진 화면 점검: ${_pageScanning ? "읽는 중…" : S.settings.lastPageScan ? fmtTime(S.settings.lastPageScan) : "아직 안 함"} ${info("저장소에 있는 화면(html) 파일을 모두 읽어서 연결 코드가 빠진 화면을 찾아요. 한 주에 한 번 저절로 하고, 단추로 바로 할 수도 있어요. 개인정보 안내·시험용 화면은 셈에서 빼요.")}</span>
+      <span class="spacer"></span><button class="btn s" data-act="pagescan" ${_pageScanning ? "disabled" : ""}>${ms("find_in_page")}지금 화면 점검</button></div>
     <div class="card" style="margin-top:14px"><div class="sec-title">${ms("sensors")}앱별 연결 상태 ${info("잘 들어옴: 최근 7일 안에 접속 기록이 있어요. 조용함: 연결 코드는 들어 있는데 7일 동안 아무도 열지 않았어요(같은 기기는 하루 한 번만 셈). 코드 없음: 사이트에서 연결 코드를 찾지 못했어요.")}</div>
       <div class="hs-stack" style="height:12px;margin-bottom:14px" title="잘 들어옴 ${n("ok")} · 조용함 ${n("quiet")} · 코드 없음 ${n("none")}"><i style="width:${n("ok") / all * 100}%"></i><i style="width:${n("quiet") / all * 100}%;background:var(--line)"></i><i style="width:${n("none") / all * 100}%;background:var(--bad)"></i></div>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="l">앱</th><th class="l">상태</th><th>마지막 접속</th><th>오늘</th><th>7일</th><th>본 화면</th><th>오류</th><th></th></tr></thead><tbody>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="l">앱</th><th class="l">상태</th><th>마지막 접속</th><th>오늘</th><th>7일</th><th>열람</th><th>머문 시간</th><th>다시 옴</th><th>본 화면</th><th>빠진 화면</th><th>오류</th><th></th></tr></thead><tbody>
       ${rows.map(({ x, last, pages, st, err }) => `<tr><td class="l"><span class="tapp">${appIco(x.a, "sm")}<span>${esc(x.a.name)}</span></span></td>
-        <td class="l">${CH[st]}</td><td>${last ? fmtTime(last) : "-"}</td><td>${x.today || ""}</td><td>${x.d7 || ""}</td><td>${pages || ""}</td>
+        <td class="l">${CH[st]}</td><td>${last ? fmtTime(last) : "-"}</td><td>${x.today || ""}</td><td>${x.d7 || ""}</td><td>${x.v7 || ""}</td><td>${x.stayAvg != null ? fmtDur(x.stayAvg) : ""}</td><td>${x.retPct != null ? x.retPct + "%" : ""}</td><td>${pages || ""}</td>
+        <td>${x.a.pageScan ? (x.a.pageScan.missing?.length ? `<span class="chip bad" title="${esc(x.a.pageScan.missing.join(", "))}">${x.a.pageScan.missing.length}개</span>` : `<span class="chip ok">없음</span>`) : ""}</td>
         <td style="color:${err ? "var(--bad)" : "inherit"}">${err || ""}</td>
         <td><a class="btn s" style="white-space:nowrap" href="${statsUrl(x.a)}" target="_blank" rel="noopener">${ms("monitoring")}자세히</a></td></tr>`).join("")}</tbody></table></div></div>`;
 }
@@ -1477,7 +1612,7 @@ function visDrawer(x, max30) {
   return `<details class="drawer vis" data-key="${k}" ${S.settings.open?.[k] ? "open" : ""}>
     <summary>${appIco(a)}<div style="flex:1;min-width:0"><div class="d-title">${esc(a.name)}</div>
       <div class="vbar"><i style="width:${x.d30 / max30 * 100}%"></i></div>
-      <div class="d-state">오늘 ${x.today} · 7일 ${x.d7} · 30일 ${x.d30}</div></div>
+      <div class="d-state">오늘 ${x.today} · 7일 ${x.d7} · 30일 ${x.d30} · 열람 ${x.v30}회${x.stayAvg != null ? " · 머문 시간 " + fmtDur(x.stayAvg) : ""}${x.retPct != null ? " · 다시 온 사람 " + x.retPct + "%" : ""}</div></div>
       <div class="vnum"><b>${x.total ?? x.d30}</b><small>${x.total != null ? "지금까지" : "30일"}</small></div>${ms("expand_more").replace('class="ms"', 'class="ms chev"')}</summary>
     <div class="d-body">
       <div class="row" style="margin-top:12px;justify-content:flex-end"><a class="btn s" href="${statsUrl(a)}" target="_blank" rel="noopener">${ms("monitoring")}이 앱 통계 자세히</a>${a.url ? `<a class="btn s" href="${esc(a.url)}" target="_blank" rel="noopener">${ms("open_in_new")}앱 열기</a>` : ""}</div>
