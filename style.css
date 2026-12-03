@@ -1,3 +1,4 @@
+/* v12 (2026-12-04): 홈 신호등판(.sig), 열지도(.hmap), 올린 날 표시(.upm) */
 /* v11 (2026-12-04): 오류 띠(.errband), 긴 흐름 두 겹 막대(.dbars.lt), 주간 보고서 얇은 막대·인쇄 */
 /* v9 (2026-12-03): 새 앱 연결 안내 서랍(.hc-guide) */
 /* v8 (2026-12-02): 방문 환경 그래프(링·막대·앱별 기기 비율), 앱 고르기 칩 줄, 앱 통계 창(embed.html) — 맨 아래 v8 부분 */
@@ -527,3 +528,37 @@ body.hs-embed.inline{background:transparent}
 .dbars.lt>div>em>i.now{background:var(--gold)}
 .bar.thin{height:4px;margin-top:3px}
 @media print{#nav,.nav,.topbar,.seg,.btn,#toast{display:none!important}body{background:#fff}.card{box-shadow:none;break-inside:avoid}}
+
+/* v12 (2026-12-04) 홈 신호등판 · 열지도 · 올린 날 */
+.sig{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
+.sgt{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:var(--r-card,14px);background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer;min-width:0;transition:transform .1s,box-shadow .15s}
+.sgt:hover{box-shadow:0 4px 14px rgba(0,0,0,.10)}.sgt:active{transform:scale(.98)}
+.sgt.err{border-color:var(--bad)}
+.sg-top{display:flex;align-items:center;gap:8px;min-width:0}
+.sg-n{flex:1;min-width:0;font-size:var(--t5);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg-dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block;background:var(--line)}
+.ok>.sg-top .sg-dot,.sg-leg .ok .sg-dot{background:var(--ok,var(--accent))}
+.quiet>.sg-top .sg-dot,.sg-leg .quiet .sg-dot{background:color-mix(in srgb,var(--text2) 45%,var(--surface2))}
+.err>.sg-top .sg-dot,.sg-leg .err .sg-dot{background:var(--bad)}
+.none>.sg-top .sg-dot,.sg-leg .none .sg-dot{background:var(--gold)}
+.sg-bars{display:flex;align-items:flex-end;gap:2px;height:32px;border-bottom:1px solid var(--line)}
+.sg-bars i{flex:1;min-width:0;border-radius:2px 2px 0 0;background:var(--accent)}
+.sg-bars i.now{background:var(--gold)}
+.sg-bars i.later{background:transparent}
+.quiet .sg-bars i,.none .sg-bars i{background:color-mix(in srgb,var(--text2) 30%,var(--surface2))}
+.quiet .sg-bars i.later,.none .sg-bars i.later{background:transparent}
+.sg-x{display:flex;justify-content:space-between;font-size:10px;color:var(--text2);margin-top:-3px}
+.sg-s{font-size:var(--t6);color:var(--text2)}
+.sgt.err .sg-s{color:var(--bad);font-weight:600}
+.sg-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:var(--t6);color:var(--text2);font-weight:400}
+.sg-leg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+@media (max-width:520px){.sig{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hmap{display:flex;flex-direction:column;gap:3px}
+.hmap>div{display:grid;grid-template-columns:20px repeat(8,minmax(0,1fr));gap:3px;align-items:center}
+.hmap>div>span{font-size:11px;color:var(--text2)}
+.hmap i{display:block;height:20px;border-radius:5px}
+.hmap .hx{grid-template-columns:20px repeat(4,minmax(0,1fr)) auto;margin-top:2px}
+.hmap .hx small{font-size:10px;color:var(--text2)}
+.upm{color:var(--gold);font-size:10px;margin-right:1px}
+.dbars>div.up small{color:var(--gold);font-weight:700}
+.upnote{line-height:1.6}

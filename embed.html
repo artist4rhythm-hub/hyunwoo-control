@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- =========================================================
      앱 접속 통계 창  embed.html  v1  (2026-12-02)
-     - v1.1 (2026-12-03): style.css?v=11
+     - v1.1 (2026-12-03): style.css?v=12
      - v1: 처음 만듦. 각 앱의 '통계' 단추(연결 코드 v3)나 관리자 화면 안 자리에서 열리는 창
        · 그 앱 하나의 접속 수, 최근 14일, 시간대, 화면별, 기기·나라·브라우저·들어온 경로 그래프
        · 관제탑 주인 계정만 볼 수 있음 (같은 브라우저에서 관제탑에 로그인해 두면 바로 보임)
@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <script>
   // 관제탑에서 고른 보기 설정(테마·글자 크기)을 그대로 씀
   (function () { var s = {}; try { s = JSON.parse(localStorage.getItem("hc_settings") || "{}"); } catch (e) {}
@@ -29,6 +29,6 @@
 <main id="hs" class="hs-wrap" aria-live="polite">
   <div class="empty"><p>통계를 불러오는 중이에요…</p></div>
 </main>
-<script type="module" src="embed.js?v=2"></script>
+<script type="module" src="embed.js?v=3"></script>
 </body>
 </html>

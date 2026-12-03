@@ -1,5 +1,6 @@
 /* =========================================================
-   방문 환경 계산·그래프  stats-core.js  v1  (2026-12-02)
+   방문 환경 계산·그래프  stats-core.js  v2  (2026-12-04)
+   - v2: 날짜 막대에 '올린 날' 표시(▼), 요일·시간 열지도(heatHtml), 올린 날 앞뒤 견줌(deployNote)
    - v1: 처음 만듦. 관제탑(접속 수 › 방문 환경)과 각 앱 통계 창(embed.html)이 같이 씀
      · 기기 종류(휴대폰·태블릿·컴퓨터), 운영체제, 브라우저 → 예전 기록도 브라우저 정보(ua)로 알아냄
      · 나라(기기 시간대로 추정), 시간대, 언어, 들어온 경로, 홈 화면 앱으로 연 비율 → 새 연결 코드(v3)부터
@@ -175,13 +176,35 @@ export { DEV_ICON };
 
 /* ---------- 날짜·시간 막대 (앱 통계 창용) ---------- */
 const toDate = t => t?.toDate ? t.toDate() : (t ? new Date(t) : null);
-export function dayBarsHtml(rows, days = 14, h = 80) {
+export function dayBarsHtml(rows, days = 14, h = 80, marks = []) {
+  const mk = new Set(marks || []), key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const d0 = t0.getTime() + 86400000, cnt = Array(days).fill(0);
   rows.forEach(r => { const t = toDate(r.at)?.getTime(); if (!t) return; const k = Math.floor((d0 - 1 - t) / 86400000); if (k >= 0 && k < days) cnt[days - 1 - k]++; });
   const max = Math.max(1, ...cnt);
   return `<div class="dbars" style="height:${h + 34}px">${cnt.map((n, i) => { const d = new Date(d0 - (days - i) * 86400000);
-    return `<div><span>${n || ""}</span><i style="height:${Math.max(3, n / max * h)}px" class="${i === days - 1 ? "now" : ""}"></i><small>${d.getDate()}</small></div>`; }).join("")}</div>`;
+    const up = mk.has(key(d));
+    return `<div${up ? ' class="up" title="이날 앱을 고쳐 올렸어요"' : ""}><span>${up ? '<b class="upm">▼</b>' : ""}${n || ""}</span><i style="height:${Math.max(3, n / max * h)}px" class="${i === days - 1 ? "now" : ""}"></i><small>${d.getDate()}</small></div>`; }).join("")}</div>`;
+}
+/* 요일(월~일) × 3시간 띠 열지도 */
+export function heatHtml(rows) {
+  const g = Array.from({ length: 7 }, () => Array(8).fill(0));
+  rows.forEach(r => { const t = toDate(r.at); if (t) g[(t.getDay() + 6) % 7][Math.floor(t.getHours() / 3)]++; });
+  const max = Math.max(1, ...g.flat()); let best = [0, 0, 0];
+  g.forEach((row, d) => row.forEach((n, b) => { if (n > best[2]) best = [d, b, n]; }));
+  const D = "월화수목금토일";
+  return `<div class="hmap">${g.map((row, d) => `<div><span>${D[d]}</span>${row.map((n, b) => `<i title="${D[d]}요일 ${b * 3}–${b * 3 + 3}시 · ${n}명" style="background:color-mix(in srgb,var(--accent) ${n ? Math.round(12 + n / max * 88) : 0}%,var(--surface2))"></i>`).join("")}</div>`).join("")}
+    <div class="hx"><span></span><small>0시</small><small>6</small><small>12</small><small>18</small><small>24시</small></div></div>
+    ${best[2] ? `<p class="hs-note">가장 붐비는 때: <b>${D[best[0]]}요일 ${best[1] * 3}–${best[1] * 3 + 3}시</b> (${best[2]}명)</p>` : ""}`;
+}
+/* 가장 최근에 올린 날의 앞 3일·뒤 3일 견줌 */
+export function deployNote(deploys, opens, errs) {
+  const last = (deploys || [])[0]; if (!last) return "";
+  const t = new Date(last.d + "T00:00:00").getTime(), D3 = 3 * 86400000, at = r => toDate(r.at)?.getTime() || 0;
+  const cnt = (list, a, b) => list.filter(r => at(r) >= a && at(r) < b).length;
+  const pb = cnt(opens, t - D3, t), pa = cnt(opens, t, t + D3), eb = cnt(errs, t - D3, t), ea = cnt(errs, t, t + D3);
+  const days = Math.min(3, Math.max(1, Math.ceil((Date.now() - t) / 86400000)));
+  return `<p class="hs-note upnote"><b class="upm">▼</b> 올린 날 <b>${Number(last.d.slice(5, 7))}/${Number(last.d.slice(8))}</b>${last.m ? ` · ${esc(String(last.m).slice(0, 40))}` : ""}<br>앞 3일 사람 ${pb} · 오류 ${eb} → 뒤 ${days}일 사람 <b>${pa}</b> · 오류 <b style="color:${ea > eb ? "var(--bad)" : "inherit"}">${ea}</b>${ea > eb ? " · 오류가 늘었어요, 한번 살펴보세요" : ""}</p>`;
 }
 export function hourBarsHtml(rows) {
   const hours = Array(24).fill(0);

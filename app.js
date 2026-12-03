@@ -45,6 +45,9 @@
      · Cloudflare Pages(*.pages.dev) 사이트도 앱 정보(이름·아이콘·연결 코드·화면)를 읽어 옴
      · 이름표(catalog.js)의 앱 정보(facts: 버전·Firebase·보안 규칙·관리자 화면)를 한 번 채워 넣음
      · 앱 정보에 '보안 규칙 버전'·'관리자 화면' 칸 추가 (앱 고치기에서 직접 바꿀 수 있음)
+   - v12 (2026-12-04)
+     · 홈 신호등판: 앱마다 상태 점(잘 들어옴·조용함·오류·코드 없음)과 '오늘 시간대별 접속' 작은 막대그래프를 한 칸에. 누르면 앱 서랍
+     · 올린 날 표시: 화면 점검 때 GitHub에서 앱을 고쳐 올린 날을 읽어, 앱별 14일 막대에 ▼ 표시와 앞뒤 3일(사람·오류) 견줌
    - v11 (2026-12-04)
      · 열람 횟수: 사람 수(하루 한 번) 옆에 열람 횟수(다시 연 것 포함)를 함께 보여 줌 (연결 코드 v7부터 쌓임)
      · 머문 시간·다시 온 사람: 앱별 서랍과 연결 상태 표에 평균 머문 시간, 다시 온 사람 비율
@@ -74,9 +77,9 @@ import { getFirestore, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, d
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig, OWNER_EMAIL, GITHUB_USER } from "./firebase-config.js";
 import { CATALOG_VER, GROUPS, GROUP_SHORT, CATALOG, EXTERNAL_SITES, PAGES, ICONS as APP_ICONS } from "./catalog.js?v=7";
-import { aggregate, insightCards, detailCards, ring as hsRing, classify, DEV_NAME, UNKNOWN } from "./stats-core.js?v=1";
+import { aggregate, insightCards, detailCards, ring as hsRing, classify, DEV_NAME, UNKNOWN, dayBarsHtml, deployNote } from "./stats-core.js?v=2";
 
-const APP_VER = "v11.2";
+const APP_VER = "v12";
 const SITE = "https://artist4rhythm-hub.github.io/hyunwoo-control/";
 const REPO = "artist4rhythm-hub/hyunwoo-control";
 const fb = initializeApp(firebaseConfig);
@@ -390,6 +393,7 @@ function viewHome() {
       <button data-go2="visits"><b>${today}</b><small>오늘 접속</small></button>
       <button data-go2="check"><b>${pct}%</b><small>이번 주 점검</small></button>
     </div></section>`;
+  out += signalBoard(apps);
 
   /* 2) 오늘 할 일: 급한 순서, 누르면 앱 서랍 */
   if (w.todo) {
@@ -1440,6 +1444,28 @@ function viewVisits() {
 /* ---------- v11: 머문 시간 글자, 오류 알림, 하루 요약, 빠진 화면 점검, 주간 보고서 ---------- */
 const fmtDur = s => s < 60 ? `${s}초` : s < 3600 ? `${Math.round(s / 60)}분` : `${(s / 3600).toFixed(1)}시간`;
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/* 홈 신호등판 (v12): 앱마다 상태 점 + 오늘 시간대별 접속 작은 막대 */
+function signalBoard(apps) {
+  const t0 = startOfToday().getTime(), d1 = Date.now() - 86400000, nowH = new Date().getHours();
+  const m = new Map(); apps.forEach(a => m.set(a.id, { h: Array(24).fill(0), today: 0, w: 0, err: 0 }));
+  S.reports.forEach(r => { const o = ownerOfReport(r); const x = o && m.get(o.id); if (!x) return; const t = toDate(r.at)?.getTime() || 0;
+    if (r.type === "error") { if (t >= d1) x.err++; return; }
+    if (r.type !== "open" || r.msg) return; x.w++; if (t >= t0) { x.today++; x.h[new Date(t).getHours()]++; } });
+  const rank = { err: 0, none: 1, ok: 2, quiet: 3 }, LBL = { ok: "잘 들어옴", quiet: "조용함", err: "화면 오류", none: "코드 없음" };
+  const list = apps.filter(a => a.status !== "paused").map(a => { const x = m.get(a.id); const st = x.err ? "err" : x.w ? "ok" : connOf(a) ? "quiet" : "none"; return { a, x, st }; })
+    .sort((p, q) => rank[p.st] - rank[q.st] || q.x.today - p.x.today || q.x.w - p.x.w);
+  const max = Math.max(1, ...list.flatMap(r => r.x.h));
+  const tile = ({ a, x, st }) => `<button class="sgt ${st}" data-app="${a.id}" aria-label="${esc(a.name)} · ${LBL[st]} · 오늘 ${x.today}명">
+      <span class="sg-top">${appIco(a, "sm")}<span class="sg-n">${esc(a.name)}</span><i class="sg-dot" title="${LBL[st]}"></i></span>
+      <span class="sg-bars" aria-hidden="true">${x.h.map((n, h) => `<i class="${h === nowH ? "now" : ""}${h > nowH ? " later" : ""}" style="height:${n ? Math.max(4, Math.round(n / max * 30)) : 2}px" title="${h}시 ${n}명"></i>`).join("")}</span>
+      <span class="sg-x"><small>0시</small><small>12</small><small>24</small></span>
+      <span class="sg-s">${st === "err" ? `오류 ${x.err}건 · ` : st === "none" ? "연결 코드 없음 · " : ""}오늘 ${x.today}명</span></button>`;
+  const cnt = k => list.filter(r => r.st === k).length;
+  return `<div class="card" style="margin-top:14px"><div class="sec-title">${ms("traffic")}신호등판 <span class="muted" style="font-weight:400;font-size:var(--t6)">막대는 앱마다 오늘 시간대별 접속</span>
+      ${info("칸마다 앱 하나예요. 점 색은 상태(초록 잘 들어옴 · 회색 조용함 · 빨강 화면 오류 · 금색 연결 코드 없음), 작은 막대는 오늘 0시부터 지금까지 시간마다 들어온 사람 수예요. 금색 막대가 지금 시간이에요. 칸을 누르면 그 앱 서랍이 열려요.")}<span class="spacer"></span>
+      <span class="sg-leg">${["ok", "quiet", "err", "none"].map(k => `<span class="${k}"><i class="sg-dot"></i>${LBL[k]} ${cnt(k)}</span>`).join("")}</span></div>
+    <div class="sig">${list.map(tile).join("")}</div></div>`;
+}
 /* 홈 맨 위: 최근 24시간 화면 오류 */
 function errBanner() {
   const since = Date.now() - 86400000, m = new Map();
@@ -1507,7 +1533,13 @@ async function scanPages(manual) {
         const files = (await r.json()).filter(f => f.type === "file" && /\.html?$/i.test(f.name) && !PAGE_SKIP.test(f.name)).map(f => f.name);
         const missing = [];
         for (const f of files) { try { const t = await (await fetch(`${host}${a.repo}/${f}`, { cache: "no-store" })).text(); if (t && !/hyunwoo-control\/connect\.js/.test(t)) missing.push(f); } catch (e) {} }
-        await updateDoc(doc(db, "apps", a.id), { pageScan: { at: Date.now(), total: files.length, missing } }); done++; miss += missing.length;
+        const patch = { pageScan: { at: Date.now(), total: files.length, missing } };
+        try { // 고쳐 올린 날(최근 것부터, 날마다 하나)
+          const cr = await fetch(`https://api.github.com/repos/${user}/${a.repo}/commits?per_page=40`);
+          if (cr.ok) { const seen = new Map(); (await cr.json()).forEach(c => { const dt = new Date(c.commit?.committer?.date || c.commit?.author?.date); if (isNaN(dt)) return; const k = ymd(dt); if (!seen.has(k)) seen.set(k, { d: k, n: 0, m: String(c.commit.message || "").split("\n")[0].slice(0, 60) }); seen.get(k).n++; });
+            patch.deploys = [...seen.values()].slice(0, 14); }
+        } catch (e) {}
+        await updateDoc(doc(db, "apps", a.id), patch); done++; miss += missing.length;
       } catch (e) { console.warn("화면 점검 실패:", a.name, e); }
     }
     saveSettings({ lastPageScan: Date.now() });
@@ -1619,7 +1651,7 @@ function visDrawer(x, max30) {
       <div class="sec-title" style="font-size:var(--t5);margin:14px 0 8px">${ms("web")}화면별 접속 <span class="muted" style="font-weight:400;font-size:var(--t6)">최근 30일</span></div>
       ${pl.length ? `<div class="bars">${pl.slice(0, 12).map(([nm, n]) => `<div><div class="bl"><span style="word-break:break-all">${esc(nm)}</span><span>${n}</span></div><div class="bar"><i style="width:${n / pmax * 100}%"></i></div></div>`).join("")}</div>
         ${pl.length > 12 ? `<p class="muted" style="font-size:var(--t6);margin:6px 0 0">그 밖에 화면 ${pl.length - 12}개</p>` : ""}` : `<p class="muted" style="font-size:var(--t6);margin:0">최근 30일 기록이 없어요.</p>`}
-      <div class="sec-title" style="font-size:var(--t5);margin:16px 0 4px">${ms("bar_chart")}최근 14일</div>${dayBars(x.op, 14, 60)}
+      <div class="sec-title" style="font-size:var(--t5);margin:16px 0 4px">${ms("bar_chart")}최근 14일 <span class="muted" style="font-weight:400;font-size:var(--t6)">▼ 고쳐 올린 날</span></div>${dayBarsHtml(x.op, 14, 60, (x.a.deploys || []).map(d => d.d))}${deployNote(x.a.deploys, x.op, (V.errs || []).filter(r => ownerOfReport(r)?.id === x.a.id))}
       ${x.op.length ? (() => { const g = aggregate(x.op), top = g.country.filter(([k]) => k !== UNKNOWN);
         return `<div class="sec-title" style="font-size:var(--t5);margin:16px 0 8px">${ms("devices")}기기 종류 <span class="muted" style="font-weight:400;font-size:var(--t6)">최근 30일</span></div>
         ${hsRing(g.dev.map(([k, n]) => [DEV_NAME[k] || k, n]), { size: 110, label: "기기 종류" })}

@@ -1,5 +1,6 @@
 /* =========================================================
-   앱 접속 통계 창  embed.js  v2  (2026-12-04)
+   앱 접속 통계 창  embed.js  v3  (2026-12-04)
+   - v3: 요일·시간 열지도 카드 추가, 최근 14일 막대에 '올린 날' 표시(▼)와 앞뒤 3일 견줌
    - v2: 열람 횟수(다시 연 것 포함)·평균 머문 시간·다시 온 사람 비율을 요약 카드에 추가 (연결 코드 v7 기록부터)
    - v1: 처음 만듦. 주소 뒤 ?app=저장소이름 의 기록만 모아 그래프로 보여 줌
      · 숫자 요약 → 최근 14일 → 시간대 → 화면별 → 방문 환경(기기·여는 방법·나라·시간대·운영체제·브라우저·언어·들어온 경로)
@@ -10,7 +11,7 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signO
 import { getFirestore, collection, query, where, orderBy, limit, getDocs, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig, OWNER_EMAIL } from "./firebase-config.js";
 import { CATALOG, ICONS } from "./catalog.js?v=7";
-import { aggregate, insightCards, detailCards, dayBarsHtml, hourBarsHtml } from "./stats-core.js?v=1";
+import { aggregate, insightCards, detailCards, dayBarsHtml, hourBarsHtml, heatHtml, deployNote } from "./stats-core.js?v=2";
 
 const P = new URLSearchParams(location.search);
 const APP = (P.get("app") || "").slice(0, 60), INLINE = P.get("inline") === "1";
@@ -39,7 +40,9 @@ function gate(msg, btn) {
   box.innerHTML = head() + `<div class="card">${`<div class="empty"><p>${esc(msg)}</p></div>`}${btn || ""}</div>`; fit();
 }
 
+let deploys = [];
 async function load() {
+  try { const a = await getDocs(query(collection(db, "apps"), where("repo", "==", APP), limit(1))); deploys = a.docs[0]?.data().deploys || []; } catch (e) {}
   const since = Timestamp.fromMillis(Date.now() - 30 * 86400000);
   try {
     // 앱별로 바로 찾기(색인이 있으면 빠름)
@@ -80,7 +83,8 @@ function draw() {
       <div class="card stat"><div class="lbl">${ms("date_range")}최근 7일</div><div class="num">${d7}</div><div class="sub">하루 한 번씩 셈</div></div>
       <div class="card stat"><div class="lbl">${ms("calendar_month")}최근 30일</div><div class="num">${firsts.length}</div><div class="sub">열람 ${viewsAll.length}회${stayAvg != null ? " · 머문 시간 " + dur(stayAvg) : ""}${retPct != null ? " · 다시 온 사람 " + retPct + "%" : ""}</div></div>
       <div class="card stat"><div class="lbl">${ms(errs.length ? "error" : "check_circle")}화면 오류</div><div class="num" style="color:${errs.length ? "var(--bad)" : "var(--ok)"}">${errs.length}</div><div class="sub">고른 기간</div></div></div>
-    <div class="card" style="margin-top:14px"><div class="sec-title">${ms("bar_chart")}최근 14일</div>${dayBarsHtml(firsts)}</div>
+    <div class="card" style="margin-top:14px"><div class="sec-title">${ms("bar_chart")}최근 14일 <small class="muted hs-tip">▼ 앱을 고쳐 올린 날</small></div>${dayBarsHtml(firsts, 14, 80, deploys.map(x => x.d))}${deployNote(deploys, firsts, rows.filter(r => r.type === "error"))}</div>
+    <div class="card" style="margin-top:14px"><div class="sec-title">${ms("calendar_view_week")}요일·시간 열지도 <small class="muted hs-tip">최근 30일 · 진할수록 많이 열어요</small></div>${heatHtml(firsts)}</div>
     <div class="hs-grid" style="margin-top:14px">
       <div class="card"><div class="sec-title">${ms("schedule")}많이 여는 시간</div>${hourBarsHtml(op)}</div>
       <div class="card"><div class="sec-title">${ms("web")}화면별</div>${pl.length ? `<div class="bars">${pl.slice(0, 8).map(([n, c]) => `<div><div class="bl"><span style="word-break:break-all">${esc(n)}</span><span>${c}</span></div><div class="bar"><i style="width:${c / pmax * 100}%"></i></div></div>`).join("")}</div>` : `<p class="hs-empty">기록이 없어요.</p>`}</div></div>
