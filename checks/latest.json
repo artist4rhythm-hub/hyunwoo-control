@@ -1,17 +1,155 @@
 {
- "at": "2026-12-01T03:53:41.759Z",
- "week": "2026-W49",
+ "at": "2026-12-07T02:33:23.391Z",
+ "week": "2026-W50",
  "results": [
   {
-   "name": "amsong",
-   "repo": "amsong",
-   "url": "https://artist4rhythm-hub.github.io/amsong/",
+   "name": "교사 선교사",
+   "repo": "gyosa-seongyosa",
+   "url": "https://artist4rhythm-hub.github.io/gyosa-seongyosa/",
    "ok": true,
-   "ms": 248,
+   "ms": 884,
    "status": 200,
    "consoleErrors": [],
    "mobileOverflow": 0,
-   "darkContrast": 15.3,
+   "darkContrast": 6.1,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/gyosa-seongyosa-light.jpg",
+    "dark": "checks/shots/gyosa-seongyosa-dark.jpg"
+   }
+  },
+  {
+   "name": "그루터기 사회적협동조합(가칭)",
+   "repo": "grutergi-coop.github.io",
+   "url": "https://grutergi-coop.github.io/",
+   "ok": true,
+   "ms": 1024,
+   "status": 200,
+   "consoleErrors": [
+    "Refused to load the script 'https://artist4rhythm-hub.github.io/hyunwoo-control/connect.js' because it violates the following Content Security Policy directive: \"script-src 'self' https://www.gstatic."
+   ],
+   "mobileOverflow": 0,
+   "darkContrast": 1,
+   "links": [
+    {
+     "href": "https://www.coop.go.kr/",
+     "text": "경영공시 (협동조합 누리집)"
+    }
+   ],
+   "shots": {
+    "light": "checks/shots/grutergi-coop_github_io-light.jpg",
+    "dark": "checks/shots/grutergi-coop_github_io-dark.jpg"
+   }
+  },
+  {
+   "name": "꿈Brew 교내 카페",
+   "repo": "dream-brew",
+   "url": "https://artist4rhythm-hub.github.io/dream-brew/",
+   "ok": true,
+   "ms": 474,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 4.3,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/dream-brew-light.jpg",
+    "dark": "checks/shots/dream-brew-dark.jpg"
+   }
+  },
+  {
+   "name": "다니엘아마츠학교 홈페이지 (외부 공개)",
+   "repo": "school-web",
+   "url": "https://danielamatz-school.pages.dev/",
+   "ok": true,
+   "ms": 533,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": null,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/school-web-light.jpg",
+    "dark": "checks/shots/school-web-dark.jpg"
+   }
+  },
+  {
+   "name": "리듬 하우스 메트로놈",
+   "repo": "metronome",
+   "url": "https://artist4rhythm-hub.github.io/metronome/",
+   "ok": true,
+   "ms": 566,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 8.1,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/metronome-light.jpg",
+    "dark": "checks/shots/metronome-dark.jpg"
+   }
+  },
+  {
+   "name": "리듬 하우스 악보",
+   "repo": "rhythm-house-score",
+   "url": "https://artist4rhythm-hub.github.io/rhythm-house-score/",
+   "ok": true,
+   "ms": 432,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 12.5,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/rhythm-house-score-light.jpg",
+    "dark": "checks/shots/rhythm-house-score-dark.jpg"
+   }
+  },
+  {
+   "name": "리듬 하우스 연습실 예약",
+   "repo": "rhythm-house",
+   "url": "https://artist4rhythm-hub.github.io/rhythm-house/",
+   "ok": true,
+   "ms": 523,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 7.7,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/rhythm-house-light.jpg",
+    "dark": "checks/shots/rhythm-house-dark.jpg"
+   }
+  },
+  {
+   "name": "말씀 암송 선포 (다니엘 아마츠)",
+   "repo": "daniel-amatz",
+   "url": "https://artist4rhythm-hub.github.io/daniel-amatz/",
+   "ok": true,
+   "ms": 438,
+   "status": 200,
+   "consoleErrors": [
+    "A bad HTTP response code (404) was received when fetching the script.",
+    "Missing or insufficient permissions."
+   ],
+   "mobileOverflow": 0,
+   "darkContrast": 4.8,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/daniel-amatz-light.jpg",
+    "dark": "checks/shots/daniel-amatz-dark.jpg"
+   }
+  },
+  {
+   "name": "말씀암송 선포구절",
+   "repo": "amsong",
+   "url": "https://artist4rhythm-hub.github.io/amsong/",
+   "ok": true,
+   "ms": 322,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 6.1,
    "links": [],
    "shots": {
     "light": "checks/shots/amsong-light.jpg",
@@ -19,11 +157,43 @@
    }
   },
   {
-   "name": "badasseugi-helper",
+   "name": "목자의 삶",
+   "repo": "mokyang-note",
+   "url": "https://artist4rhythm-hub.github.io/mokyang-note/",
+   "ok": true,
+   "ms": 301,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 16.6,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/mokyang-note-light.jpg",
+    "dark": "checks/shots/mokyang-note-dark.jpg"
+   }
+  },
+  {
+   "name": "무대 화면",
+   "repo": "da-stage",
+   "url": "https://artist4rhythm-hub.github.io/da-stage/",
+   "ok": true,
+   "ms": 935,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 9.3,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/da-stage-light.jpg",
+    "dark": "checks/shots/da-stage-dark.jpg"
+   }
+  },
+  {
+   "name": "받아쓰기 도우미",
    "repo": "badasseugi-helper",
    "url": "https://artist4rhythm-hub.github.io/badasseugi-helper/",
    "ok": true,
-   "ms": 260,
+   "ms": 610,
    "status": 200,
    "consoleErrors": [],
    "mobileOverflow": 0,
@@ -35,11 +205,11 @@
    }
   },
   {
-   "name": "bellkeeper",
+   "name": "벨키퍼 자동 종소리",
    "repo": "bellkeeper",
    "url": "https://artist4rhythm-hub.github.io/bellkeeper/",
    "ok": true,
-   "ms": 378,
+   "ms": 415,
    "status": 200,
    "consoleErrors": [],
    "mobileOverflow": 0,
@@ -51,11 +221,11 @@
    }
   },
   {
-   "name": "bulmung-note",
+   "name": "불멍노트",
    "repo": "bulmung-note",
    "url": "https://artist4rhythm-hub.github.io/bulmung-note/",
    "ok": true,
-   "ms": 259,
+   "ms": 342,
    "status": 200,
    "consoleErrors": [
     "Failed to load resource: the server responded with a status of 404 ()"
@@ -69,109 +239,11 @@
    }
   },
   {
-   "name": "chronos-planner",
-   "repo": "chronos-planner",
-   "url": "https://artist4rhythm-hub.github.io/chronos-planner/",
-   "ok": true,
-   "ms": 203,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 14.8,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/chronos-planner-light.jpg",
-    "dark": "checks/shots/chronos-planner-dark.jpg"
-   }
-  },
-  {
-   "name": "cuepad",
-   "repo": "cuepad",
-   "url": "https://artist4rhythm-hub.github.io/cuepad/",
-   "ok": true,
-   "ms": 128,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 12,
-   "darkContrast": 5,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/cuepad-light.jpg",
-    "dark": "checks/shots/cuepad-dark.jpg"
-   }
-  },
-  {
-   "name": "daniel-amatz",
-   "repo": "daniel-amatz",
-   "url": "https://artist4rhythm-hub.github.io/daniel-amatz/",
-   "ok": true,
-   "ms": 398,
-   "status": 200,
-   "consoleErrors": [
-    "A bad HTTP response code (404) was received when fetching the script."
-   ],
-   "mobileOverflow": 0,
-   "darkContrast": 4.8,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/daniel-amatz-light.jpg",
-    "dark": "checks/shots/daniel-amatz-dark.jpg"
-   }
-  },
-  {
-   "name": "daniel-parents",
-   "repo": "daniel-parents",
-   "url": "https://artist4rhythm-hub.github.io/daniel-parents/",
-   "ok": true,
-   "ms": 124,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 4.3,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/daniel-parents-light.jpg",
-    "dark": "checks/shots/daniel-parents-dark.jpg"
-   }
-  },
-  {
-   "name": "dream-brew",
-   "repo": "dream-brew",
-   "url": "https://artist4rhythm-hub.github.io/dream-brew/",
-   "ok": true,
-   "ms": 351,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 4.3,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/dream-brew-light.jpg",
-    "dark": "checks/shots/dream-brew-dark.jpg"
-   }
-  },
-  {
-   "name": "emergency-stock",
-   "repo": "emergency-stock",
-   "url": "https://artist4rhythm-hub.github.io/emergency-stock/",
-   "ok": true,
-   "ms": 173,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 6.4,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/emergency-stock-light.jpg",
-    "dark": "checks/shots/emergency-stock-dark.jpg"
-   }
-  },
-  {
-   "name": "gijil",
+   "name": "빚으신 나 기질검사",
    "repo": "gijil",
    "url": "https://artist4rhythm-hub.github.io/gijil/",
    "ok": true,
-   "ms": 521,
+   "ms": 562,
    "status": 200,
    "consoleErrors": [],
    "mobileOverflow": 0,
@@ -183,155 +255,11 @@
    }
   },
   {
-   "name": "gyosa-seongyosa",
-   "repo": "gyosa-seongyosa",
-   "url": "https://artist4rhythm-hub.github.io/gyosa-seongyosa/",
-   "ok": true,
-   "ms": 801,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 6.1,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/gyosa-seongyosa-light.jpg",
-    "dark": "checks/shots/gyosa-seongyosa-dark.jpg"
-   }
-  },
-  {
-   "name": "hyunwoo-control",
-   "repo": "hyunwoo-control",
-   "url": "https://artist4rhythm-hub.github.io/hyunwoo-control/",
-   "ok": true,
-   "ms": 716,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 15.9,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/hyunwoo-control-light.jpg",
-    "dark": "checks/shots/hyunwoo-control-dark.jpg"
-   }
-  },
-  {
-   "name": "jeja-life",
-   "repo": "jeja-life",
-   "url": "https://artist4rhythm-hub.github.io/jeja-life/",
-   "ok": true,
-   "ms": 123,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 7.3,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/jeja-life-light.jpg",
-    "dark": "checks/shots/jeja-life-dark.jpg"
-   }
-  },
-  {
-   "name": "joycorner-note",
-   "repo": "joycorner-note",
-   "url": "https://artist4rhythm-hub.github.io/joycorner-note/",
-   "ok": true,
-   "ms": 205,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 6.4,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/joycorner-note-light.jpg",
-    "dark": "checks/shots/joycorner-note-dark.jpg"
-   }
-  },
-  {
-   "name": "metronome",
-   "repo": "metronome",
-   "url": "https://artist4rhythm-hub.github.io/metronome/",
-   "ok": true,
-   "ms": 506,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 7.4,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/metronome-light.jpg",
-    "dark": "checks/shots/metronome-dark.jpg"
-   }
-  },
-  {
-   "name": "mokyang-note",
-   "repo": "mokyang-note",
-   "url": "https://artist4rhythm-hub.github.io/mokyang-note/",
-   "ok": true,
-   "ms": 256,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 16.6,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/mokyang-note-light.jpg",
-    "dark": "checks/shots/mokyang-note-dark.jpg"
-   }
-  },
-  {
-   "name": "public-web",
-   "repo": "public-web",
-   "url": "https://artist4rhythm-hub.github.io/public-web/",
-   "ok": true,
-   "ms": 130,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 7.4,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/public-web-light.jpg",
-    "dark": "checks/shots/public-web-dark.jpg"
-   }
-  },
-  {
-   "name": "rhythm-house",
-   "repo": "rhythm-house",
-   "url": "https://artist4rhythm-hub.github.io/rhythm-house/",
-   "ok": true,
-   "ms": 414,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 7.7,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/rhythm-house-light.jpg",
-    "dark": "checks/shots/rhythm-house-dark.jpg"
-   }
-  },
-  {
-   "name": "rhythm-house-score",
-   "repo": "rhythm-house-score",
-   "url": "https://artist4rhythm-hub.github.io/rhythm-house-score/",
-   "ok": true,
-   "ms": 147,
-   "status": 200,
-   "consoleErrors": [],
-   "mobileOverflow": 0,
-   "darkContrast": 12.5,
-   "links": [],
-   "shots": {
-    "light": "checks/shots/rhythm-house-score-light.jpg",
-    "dark": "checks/shots/rhythm-house-score-dark.jpg"
-   }
-  },
-  {
-   "name": "segyeopjul",
+   "name": "세 겹 줄",
    "repo": "segyeopjul",
    "url": "https://artist4rhythm-hub.github.io/segyeopjul/",
    "ok": true,
-   "ms": 260,
+   "ms": 456,
    "status": 200,
    "consoleErrors": [],
    "mobileOverflow": 0,
@@ -343,11 +271,11 @@
    }
   },
   {
-   "name": "suhak-sireoyeo",
+   "name": "수학하기 시러여!",
    "repo": "suhak-sireoyeo",
    "url": "https://artist4rhythm-hub.github.io/suhak-sireoyeo/",
    "ok": true,
-   "ms": 373,
+   "ms": 563,
    "status": 200,
    "consoleErrors": [],
    "mobileOverflow": 0,
@@ -359,11 +287,171 @@
    }
   },
   {
-   "name": "taxi-app",
+   "name": "우리 언제 만날까",
+   "repo": "uri-eonje",
+   "url": "https://artist4rhythm-hub.github.io/uri-eonje/",
+   "ok": true,
+   "ms": 306,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 8.8,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/uri-eonje-light.jpg",
+    "dark": "checks/shots/uri-eonje-dark.jpg"
+   }
+  },
+  {
+   "name": "우리 언제 만날까 (Cloudflare)",
+   "repo": "uri-eonje",
+   "url": "https://uri-eonje.pages.dev/",
+   "ok": true,
+   "ms": 539,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 8.8,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/uri-eonje-light.jpg",
+    "dark": "checks/shots/uri-eonje-dark.jpg"
+   }
+  },
+  {
+   "name": "우리집 비상 비축",
+   "repo": "emergency-stock",
+   "url": "https://artist4rhythm-hub.github.io/emergency-stock/",
+   "ok": true,
+   "ms": 421,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 6.4,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/emergency-stock-light.jpg",
+    "dark": "checks/shots/emergency-stock-dark.jpg"
+   }
+  },
+  {
+   "name": "원형 생활계획표",
+   "repo": "chronos-planner",
+   "url": "https://artist4rhythm-hub.github.io/chronos-planner/",
+   "ok": true,
+   "ms": 201,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 14.8,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/chronos-planner-light.jpg",
+    "dark": "checks/shots/chronos-planner-dark.jpg"
+   }
+  },
+  {
+   "name": "제자의 삶",
+   "repo": "jeja-life",
+   "url": "https://artist4rhythm-hub.github.io/jeja-life/",
+   "ok": true,
+   "ms": 196,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 7.3,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/jeja-life-light.jpg",
+    "dark": "checks/shots/jeja-life-dark.jpg"
+   }
+  },
+  {
+   "name": "제자의 삶 반 관리",
+   "repo": "discipleship-class",
+   "url": "https://artist4rhythm-hub.github.io/discipleship-class/",
+   "ok": true,
+   "ms": 1102,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 5,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/discipleship-class-light.jpg",
+    "dark": "checks/shots/discipleship-class-dark.jpg"
+   }
+  },
+  {
+   "name": "조이코너 노트",
+   "repo": "joycorner-note",
+   "url": "https://artist4rhythm-hub.github.io/joycorner-note/",
+   "ok": true,
+   "ms": 306,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 6.4,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/joycorner-note-light.jpg",
+    "dark": "checks/shots/joycorner-note-dark.jpg"
+   }
+  },
+  {
+   "name": "학교 홈페이지 (GitHub)",
+   "repo": "public-web",
+   "url": "https://artist4rhythm-hub.github.io/public-web/",
+   "ok": true,
+   "ms": 206,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 7.4,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/public-web-light.jpg",
+    "dark": "checks/shots/public-web-dark.jpg"
+   }
+  },
+  {
+   "name": "학부모 서비스",
+   "repo": "daniel-parents",
+   "url": "https://artist4rhythm-hub.github.io/daniel-parents/",
+   "ok": true,
+   "ms": 187,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 4.3,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/daniel-parents-light.jpg",
+    "dark": "checks/shots/daniel-parents-dark.jpg"
+   }
+  },
+  {
+   "name": "현우의 관제탑",
+   "repo": "hyunwoo-control",
+   "url": "https://artist4rhythm-hub.github.io/hyunwoo-control/",
+   "ok": true,
+   "ms": 1112,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 15.9,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/hyunwoo-control-light.jpg",
+    "dark": "checks/shots/hyunwoo-control-dark.jpg"
+   }
+  },
+  {
+   "name": "황금기사 Gold Knight",
    "repo": "taxi-app",
    "url": "https://artist4rhythm-hub.github.io/taxi-app/",
    "ok": true,
-   "ms": 506,
+   "ms": 605,
    "status": 200,
    "consoleErrors": [],
    "mobileOverflow": 0,
@@ -375,19 +463,40 @@
    }
   },
   {
-   "name": "uri-eonje",
-   "repo": "uri-eonje",
-   "url": "https://artist4rhythm-hub.github.io/uri-eonje/",
+   "name": "DA cue pad",
+   "repo": "cuepad",
+   "url": "https://artist4rhythm-hub.github.io/cuepad/",
    "ok": true,
-   "ms": 289,
+   "ms": 208,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 12,
+   "darkContrast": 5,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/cuepad-light.jpg",
+    "dark": "checks/shots/cuepad-dark.jpg"
+   }
+  },
+  {
+   "name": "Re:Leaf 방문 바디 컨디셔닝",
+   "repo": "releaf-care",
+   "url": "https://releaf-care.pages.dev/",
+   "ok": true,
+   "ms": 475,
    "status": 200,
    "consoleErrors": [],
    "mobileOverflow": 0,
-   "darkContrast": 8.8,
-   "links": [],
+   "darkContrast": 7.7,
+   "links": [
+    {
+     "href": "https://open.kakao.com/o/svJk1SXh",
+     "text": "카카오톡으로 문의"
+    }
+   ],
    "shots": {
-    "light": "checks/shots/uri-eonje-light.jpg",
-    "dark": "checks/shots/uri-eonje-dark.jpg"
+    "light": "checks/shots/releaf-care-light.jpg",
+    "dark": "checks/shots/releaf-care-dark.jpg"
    }
   }
  ]
