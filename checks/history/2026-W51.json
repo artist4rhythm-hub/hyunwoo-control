@@ -1,0 +1,498 @@
+{
+ "at": "2026-12-14T09:34:30.311Z",
+ "week": "2026-W51",
+ "results": [
+  {
+   "name": "교사 선교사",
+   "repo": "gyosa-seongyosa",
+   "url": "https://artist4rhythm-hub.github.io/gyosa-seongyosa/",
+   "ok": true,
+   "ms": 657,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 6.1,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/gyosa-seongyosa-light.jpg",
+    "dark": "checks/shots/gyosa-seongyosa-dark.jpg"
+   }
+  },
+  {
+   "name": "그루터기 사회적협동조합(가칭)",
+   "repo": "grutergi-coop.github.io",
+   "url": "https://grutergi-coop.github.io/",
+   "ok": true,
+   "ms": 832,
+   "status": 200,
+   "consoleErrors": [
+    "Refused to load the script 'https://artist4rhythm-hub.github.io/hyunwoo-control/connect.js' because it violates the following Content Security Policy directive: \"script-src 'self' https://www.gstatic."
+   ],
+   "mobileOverflow": 0,
+   "darkContrast": 1,
+   "links": [
+    {
+     "href": "https://www.coop.go.kr/",
+     "text": "경영공시 (협동조합 누리집)"
+    }
+   ],
+   "shots": {
+    "light": "checks/shots/grutergi-coop_github_io-light.jpg",
+    "dark": "checks/shots/grutergi-coop_github_io-dark.jpg"
+   }
+  },
+  {
+   "name": "꿈Brew 교내 카페",
+   "repo": "dream-brew",
+   "url": "https://artist4rhythm-hub.github.io/dream-brew/",
+   "ok": true,
+   "ms": 402,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 4.3,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/dream-brew-light.jpg",
+    "dark": "checks/shots/dream-brew-dark.jpg"
+   }
+  },
+  {
+   "name": "다니엘아마츠학교 홈페이지 (외부 공개)",
+   "repo": "school-web",
+   "url": "https://danielamatz-school.pages.dev/",
+   "ok": true,
+   "ms": 419,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 16.9,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/school-web-light.jpg",
+    "dark": "checks/shots/school-web-dark.jpg"
+   }
+  },
+  {
+   "name": "리듬 하우스 메트로놈",
+   "repo": "metronome",
+   "url": "https://artist4rhythm-hub.github.io/metronome/",
+   "ok": true,
+   "ms": 745,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 14.6,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/metronome-light.jpg",
+    "dark": "checks/shots/metronome-dark.jpg"
+   }
+  },
+  {
+   "name": "리듬 하우스 악보",
+   "repo": "rhythm-house-score",
+   "url": "https://artist4rhythm-hub.github.io/rhythm-house-score/",
+   "ok": true,
+   "ms": 155,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 12.5,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/rhythm-house-score-light.jpg",
+    "dark": "checks/shots/rhythm-house-score-dark.jpg"
+   }
+  },
+  {
+   "name": "리듬 하우스 연습실 예약",
+   "repo": "rhythm-house",
+   "url": "https://artist4rhythm-hub.github.io/rhythm-house/",
+   "ok": true,
+   "ms": 420,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 7.7,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/rhythm-house-light.jpg",
+    "dark": "checks/shots/rhythm-house-dark.jpg"
+   }
+  },
+  {
+   "name": "말씀 암송 선포 (다니엘 아마츠)",
+   "repo": "daniel-amatz",
+   "url": "https://artist4rhythm-hub.github.io/daniel-amatz/",
+   "ok": true,
+   "ms": 239,
+   "status": 200,
+   "consoleErrors": [
+    "A bad HTTP response code (404) was received when fetching the script.",
+    "Missing or insufficient permissions."
+   ],
+   "mobileOverflow": 0,
+   "darkContrast": 4.8,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/daniel-amatz-light.jpg",
+    "dark": "checks/shots/daniel-amatz-dark.jpg"
+   }
+  },
+  {
+   "name": "말씀암송 선포구절",
+   "repo": "amsong",
+   "url": "https://artist4rhythm-hub.github.io/amsong/",
+   "ok": true,
+   "ms": 186,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 6.1,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/amsong-light.jpg",
+    "dark": "checks/shots/amsong-dark.jpg"
+   }
+  },
+  {
+   "name": "목자의 삶",
+   "repo": "mokyang-note",
+   "url": "https://artist4rhythm-hub.github.io/mokyang-note/",
+   "ok": true,
+   "ms": 229,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 16.6,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/mokyang-note-light.jpg",
+    "dark": "checks/shots/mokyang-note-dark.jpg"
+   }
+  },
+  {
+   "name": "무대 화면",
+   "repo": "da-stage",
+   "url": "https://artist4rhythm-hub.github.io/da-stage/",
+   "ok": true,
+   "ms": 510,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 9.3,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/da-stage-light.jpg",
+    "dark": "checks/shots/da-stage-dark.jpg"
+   }
+  },
+  {
+   "name": "받아쓰기 도우미",
+   "repo": "badasseugi-helper",
+   "url": "https://artist4rhythm-hub.github.io/badasseugi-helper/",
+   "ok": true,
+   "ms": 165,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 16.8,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/badasseugi-helper-light.jpg",
+    "dark": "checks/shots/badasseugi-helper-dark.jpg"
+   }
+  },
+  {
+   "name": "벨키퍼 자동 종소리",
+   "repo": "bellkeeper",
+   "url": "https://artist4rhythm-hub.github.io/bellkeeper/",
+   "ok": true,
+   "ms": 380,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 10.4,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/bellkeeper-light.jpg",
+    "dark": "checks/shots/bellkeeper-dark.jpg"
+   }
+  },
+  {
+   "name": "불멍노트",
+   "repo": "bulmung-note",
+   "url": "https://artist4rhythm-hub.github.io/bulmung-note/",
+   "ok": true,
+   "ms": 233,
+   "status": 200,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 ()"
+   ],
+   "mobileOverflow": 0,
+   "darkContrast": 7.2,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/bulmung-note-light.jpg",
+    "dark": "checks/shots/bulmung-note-dark.jpg"
+   }
+  },
+  {
+   "name": "빚으신 나 기질검사",
+   "repo": "gijil",
+   "url": "https://artist4rhythm-hub.github.io/gijil/",
+   "ok": true,
+   "ms": 341,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 8,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/gijil-light.jpg",
+    "dark": "checks/shots/gijil-dark.jpg"
+   }
+  },
+  {
+   "name": "세 겹 줄",
+   "repo": "segyeopjul",
+   "url": "https://artist4rhythm-hub.github.io/segyeopjul/",
+   "ok": true,
+   "ms": 144,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 12.3,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/segyeopjul-light.jpg",
+    "dark": "checks/shots/segyeopjul-dark.jpg"
+   }
+  },
+  {
+   "name": "수학하기 시러여!",
+   "repo": "suhak-sireoyeo",
+   "url": "https://artist4rhythm-hub.github.io/suhak-sireoyeo/",
+   "ok": true,
+   "ms": 338,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 5.1,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/suhak-sireoyeo-light.jpg",
+    "dark": "checks/shots/suhak-sireoyeo-dark.jpg"
+   }
+  },
+  {
+   "name": "우리 언제 만날까",
+   "repo": "uri-eonje",
+   "url": "https://artist4rhythm-hub.github.io/uri-eonje/",
+   "ok": true,
+   "ms": 1220,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": null,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/uri-eonje-light.jpg",
+    "dark": "checks/shots/uri-eonje-dark.jpg"
+   }
+  },
+  {
+   "name": "우리 언제 만날까 (Cloudflare)",
+   "repo": "uri-eonje",
+   "url": "https://uri-eonje.pages.dev/",
+   "ok": true,
+   "ms": 368,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": null,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/uri-eonje-light.jpg",
+    "dark": "checks/shots/uri-eonje-dark.jpg"
+   }
+  },
+  {
+   "name": "우리집 비상 비축",
+   "repo": "emergency-stock",
+   "url": "https://artist4rhythm-hub.github.io/emergency-stock/",
+   "ok": true,
+   "ms": 131,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 6.4,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/emergency-stock-light.jpg",
+    "dark": "checks/shots/emergency-stock-dark.jpg"
+   }
+  },
+  {
+   "name": "원형 생활계획표",
+   "repo": "chronos-planner",
+   "url": "https://artist4rhythm-hub.github.io/chronos-planner/",
+   "ok": true,
+   "ms": 305,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 14.8,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/chronos-planner-light.jpg",
+    "dark": "checks/shots/chronos-planner-dark.jpg"
+   }
+  },
+  {
+   "name": "제자의 삶",
+   "repo": "jeja-life",
+   "url": "https://artist4rhythm-hub.github.io/jeja-life/",
+   "ok": true,
+   "ms": 282,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 7.3,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/jeja-life-light.jpg",
+    "dark": "checks/shots/jeja-life-dark.jpg"
+   }
+  },
+  {
+   "name": "제자의 삶 반 관리",
+   "repo": "discipleship-class",
+   "url": "https://artist4rhythm-hub.github.io/discipleship-class/",
+   "ok": true,
+   "ms": 603,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 5,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/discipleship-class-light.jpg",
+    "dark": "checks/shots/discipleship-class-dark.jpg"
+   }
+  },
+  {
+   "name": "조이코너 노트",
+   "repo": "joycorner-note",
+   "url": "https://artist4rhythm-hub.github.io/joycorner-note/",
+   "ok": true,
+   "ms": 297,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 6.4,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/joycorner-note-light.jpg",
+    "dark": "checks/shots/joycorner-note-dark.jpg"
+   }
+  },
+  {
+   "name": "학교 홈페이지 (GitHub)",
+   "repo": "public-web",
+   "url": "https://artist4rhythm-hub.github.io/public-web/",
+   "ok": true,
+   "ms": 118,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 7.4,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/public-web-light.jpg",
+    "dark": "checks/shots/public-web-dark.jpg"
+   }
+  },
+  {
+   "name": "학부모 서비스",
+   "repo": "daniel-parents",
+   "url": "https://artist4rhythm-hub.github.io/daniel-parents/",
+   "ok": true,
+   "ms": 97,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 4.3,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/daniel-parents-light.jpg",
+    "dark": "checks/shots/daniel-parents-dark.jpg"
+   }
+  },
+  {
+   "name": "현우의 관제탑",
+   "repo": "hyunwoo-control",
+   "url": "https://artist4rhythm-hub.github.io/hyunwoo-control/",
+   "ok": true,
+   "ms": 263,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 15.9,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/hyunwoo-control-light.jpg",
+    "dark": "checks/shots/hyunwoo-control-dark.jpg"
+   }
+  },
+  {
+   "name": "황금기사 Gold Knight",
+   "repo": "taxi-app",
+   "url": "https://artist4rhythm-hub.github.io/taxi-app/",
+   "ok": true,
+   "ms": 726,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 6.2,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/taxi-app-light.jpg",
+    "dark": "checks/shots/taxi-app-dark.jpg"
+   }
+  },
+  {
+   "name": "DA cue pad",
+   "repo": "cuepad",
+   "url": "https://artist4rhythm-hub.github.io/cuepad/",
+   "ok": true,
+   "ms": 116,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 12,
+   "darkContrast": 5,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/cuepad-light.jpg",
+    "dark": "checks/shots/cuepad-dark.jpg"
+   }
+  },
+  {
+   "name": "Re:Leaf 방문 바디 컨디셔닝",
+   "repo": "releaf-care",
+   "url": "https://releaf-care.pages.dev/",
+   "ok": true,
+   "ms": 948,
+   "status": 200,
+   "consoleErrors": [],
+   "mobileOverflow": 0,
+   "darkContrast": 9.6,
+   "links": [],
+   "shots": {
+    "light": "checks/shots/releaf-care-light.jpg",
+    "dark": "checks/shots/releaf-care-dark.jpg"
+   }
+  }
+ ]
+}
