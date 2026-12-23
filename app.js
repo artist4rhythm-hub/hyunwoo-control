@@ -45,6 +45,10 @@
      · Cloudflare Pages(*.pages.dev) 사이트도 앱 정보(이름·아이콘·연결 코드·화면)를 읽어 옴
      · 이름표(catalog.js)의 앱 정보(facts: 버전·Firebase·보안 규칙·관리자 화면)를 한 번 채워 넣음
      · 앱 정보에 '보안 규칙 버전'·'관리자 화면' 칸 추가 (앱 고치기에서 직접 바꿀 수 있음)
+   - v13 (2026-12-23)
+     · 로그인 안전 설정(session.js): 기본은 '잠깐 로그인'(탭을 닫으면 로그아웃), '내 기기로 기억하기'를 켠 기기만 30일 유지
+     · ⚙ 설정 › 계정: 이 기기의 로그인 상태 한 줄, '모든 기기에서 로그아웃' 단추(보안 규칙 v5가 옛 로그인을 막음)
+     · 왜: 남의 기기에서 로그아웃을 잊어도 안전하게
    - v12 (2026-12-04)
      · 홈 신호등판: 앱마다 상태 점(잘 들어옴·조용함·오류·코드 없음)과 '오늘 시간대별 접속' 작은 막대그래프를 한 칸에. 누르면 앱 서랍
      · 올린 날 표시: 화면 점검 때 GitHub에서 앱을 고쳐 올린 날을 읽어, 앱별 14일 막대에 ▼ 표시와 앞뒤 3일(사람·오류) 견줌
@@ -70,7 +74,7 @@
      · 계산·그래프는 stats-core.js 한 파일에 모아 각 앱 통계 창(embed.html)과 똑같이 보이게 함
    ========================================================= */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut }
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDocs,
   query, orderBy, limit, where, serverTimestamp, writeBatch, Timestamp, getCountFromServer }
@@ -78,8 +82,9 @@ import { getFirestore, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, d
 import { firebaseConfig, OWNER_EMAIL, GITHUB_USER } from "./firebase-config.js";
 import { CATALOG_VER, GROUPS, GROUP_SHORT, CATALOG, EXTERNAL_SITES, PAGES, ICONS as APP_ICONS } from "./catalog.js?v=7";
 import { aggregate, insightCards, detailCards, ring as hsRing, classify, DEV_NAME, UNKNOWN, dayBarsHtml, deployNote } from "./stats-core.js?v=2";
+import { prepare, markLogin, clearMarks, takeWhy, state as loginState, logout, guard, logoutEverywhere } from "./session.js?v=1";
 
-const APP_VER = "v12";
+const APP_VER = "v13";
 const SITE = "https://artist4rhythm-hub.github.io/hyunwoo-control/";
 const REPO = "artist4rhythm-hub/hyunwoo-control";
 const fb = initializeApp(firebaseConfig);
@@ -174,24 +179,40 @@ function saveSettings(patch) {
 /* =========================================================
    로그인
    ========================================================= */
+const remember = () => $("#chkTrust").checked;
+$("#chkTrust").onchange = () => prepare(auth, remember()).catch(() => {});
 $("#btnLogin").onclick = async () => {
   $("#loginMsg").textContent = "";
+  markLogin(remember());   // v13: 이 로그인이 '잠깐'인지 '기억한 기기'인지 표시
   const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
   try { await signInWithPopup(auth, p); }
   catch (e) {
+    if (e.code !== "auth/popup-blocked" && e.code !== "auth/operation-not-supported-in-this-environment") clearMarks();
     if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") return signInWithRedirect(auth, p);
     if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") $("#loginMsg").textContent = "로그인하지 못했어요. 다시 눌러 주세요.";
   }
 };
 
+let _authTurn = 0;
 onAuthStateChanged(auth, async user => {
+  const turn = ++_authTurn;
   S.unsub.forEach(u => u()); S.unsub = [];
-  $("#loading").classList.add("done");
-  if (!user) { S.user = null; show("login"); return; }
-  if (user.email !== OWNER_EMAIL) {
-    $("#loginMsg").textContent = `${user.email} 계정은 들어올 수 없어요. 주인 계정으로 로그인해 주세요.`;
-    await signOut(auth); show("login"); return;
+  if (!user) {
+    // v13: 로그아웃되면 화면에 남은 자료도 지움
+    S.user = null; S.apps = []; S.reports = []; S.errors = []; $("#view").innerHTML = ""; $("#who").textContent = ""; closeSide(); $("#sideBody").innerHTML = ""; if ($("#dlg").open) closeDlg();
+    $("#loading").classList.add("done"); show("login");
+    $("#chkTrust").checked = false; prepare(auth, false).catch(() => {});
+    const why = takeWhy(); if (why) $("#loginMsg").textContent = why;
+    return;
   }
+  if (user.email !== OWNER_EMAIL) {
+    await logout(auth, `${user.email} 계정은 들어올 수 없어요. 주인 계정으로 로그인해 주세요.`); return;
+  }
+  const stop = await guard(auth, db, user);   // v13: 기간이 지났거나 막힌 로그인이면 여기서 로그아웃
+  if (!stop) return;
+  if (turn !== _authTurn) { stop(); return; }
+  S.unsub.push(stop);
+  $("#loading").classList.add("done");
   S.user = user; show("app");
   $("#who").innerHTML = `${esc(user.displayName || "")}<br>${esc(user.email)}<br><span style="opacity:.7">${APP_VER}</span>`;
   listen();
@@ -1174,13 +1195,25 @@ function openSide() {
     <div class="grp"><div>홈에 보일 것</div><div class="checks" style="margin:0">${WIDGETS.map(([k, l]) => `<button class="ck ${wg[k] ? "on" : ""}" data-wg="${k}">${ms(wg[k] ? "check_circle" : "radio_button_unchecked")}${l}</button>`).join("")}</div></div>
     <div class="grp"><div>계정</div><div class="card" style="padding:12px"><div style="font-weight:600">${esc(S.user?.displayName || "")}</div><div class="muted" style="font-size:var(--t6)">${esc(S.user?.email || "")}</div>
       <p class="muted" style="font-size:var(--t6);margin:8px 0 10px">보기 설정은 이 계정에 저장돼서 다른 기기에서도 그대로 열려요.</p>
-      <button class="btn s" id="btnLogout">${ms("logout")}로그아웃</button></div></div>
+      <div class="ses">${ms(loginState().mode === "trust" ? "verified_user" : "timer")}<span>${loginLine()}</span></div>
+      <div class="ses-btns"><button class="btn s" id="btnLogout">${ms("logout")}이 기기 로그아웃</button>
+      <button class="btn s danger" id="btnLogoutAll">${ms("phonelink_erase")}모든 기기에서 로그아웃</button></div></div></div>
     <div class="muted" style="font-size:var(--t6)">현우의 관제탑 ${APP_VER}</div>`;
   $$("[data-set]").forEach(b => b.onclick = () => { const [k, v] = b.dataset.set.split("|"); saveSettings({ [k]: v }); openSide(); render(); });
   $$("[data-wg]").forEach(b => b.onclick = () => { saveSettings({ widgets: { ...wg, [b.dataset.wg]: !wg[b.dataset.wg] } }); openSide(); render(); });
-  $("#btnLogout").onclick = () => { closeSide(); signOut(auth); };
+  $("#btnLogout").onclick = () => { closeSide(); logout(auth); };
+  $("#btnLogoutAll").onclick = () => confirmDlg("모든 기기에서 로그아웃할까요?", "이 기기를 포함해 지금까지 로그인한 모든 기기에서 관제탑 자료를 볼 수 없게 돼요. 다시 로그인하면 그 기기만 열려요.", "모두 로그아웃", async () => {
+    try { await logoutEverywhere(db); } catch (e) { toast("하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요."); return; }
+    await logout(auth, "모든 기기에서 로그아웃했어요. 이 기기를 쓰려면 다시 로그인해 주세요.");
+  });
   $$("[data-sgo]").forEach(b => b.onclick = () => { closeSide(); go(b.dataset.sgo); });
   $("#side").classList.add("on"); $("#scrim").classList.add("on");
+}
+/* v13: 이 기기의 로그인 상태 한 줄 */
+function loginLine() {
+  const s = loginState(), d = new Date(s.until);
+  if (s.mode === "trust") return `<b>기억한 기기</b> ${d.getMonth() + 1}월 ${d.getDate()}일까지 로그인이 유지돼요`;
+  return `<b>잠깐 로그인</b> 탭을 닫으면 로그아웃돼요`;
 }
 function closeSide() { sideApp = null; $("#side").classList.remove("on", "wide"); $("#scrim").classList.remove("on"); }
 $("#btnSettings").onclick = openSide; $("#btnSideClose").onclick = closeSide; $("#scrim").onclick = closeSide;

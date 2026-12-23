@@ -1,5 +1,6 @@
 /* =========================================================
-   앱 접속 통계 창  embed.js  v3  (2026-12-04)
+   앱 접속 통계 창  embed.js  v4  (2026-12-23)
+   - v4: 로그인 안전 설정(session.js) 적용 — 여기서 로그인하면 '잠깐 로그인', 막히거나 기간이 지난 로그인이면 로그아웃
    - v3: 요일·시간 열지도 카드 추가, 최근 14일 막대에 '올린 날' 표시(▼)와 앞뒤 3일 견줌
    - v2: 열람 횟수(다시 연 것 포함)·평균 머문 시간·다시 온 사람 비율을 요약 카드에 추가 (연결 코드 v7 기록부터)
    - v1: 처음 만듦. 주소 뒤 ?app=저장소이름 의 기록만 모아 그래프로 보여 줌
@@ -7,11 +8,12 @@
      · 관제탑 주인 계정만 읽을 수 있음(보안 규칙이 지킴). 로그인 안 돼 있으면 로그인 단추
    ========================================================= */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, query, where, orderBy, limit, getDocs, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig, OWNER_EMAIL } from "./firebase-config.js";
 import { CATALOG, ICONS } from "./catalog.js?v=7";
 import { aggregate, insightCards, detailCards, dayBarsHtml, hourBarsHtml, heatHtml, deployNote } from "./stats-core.js?v=2";
+import { prepare, markLogin, clearMarks, takeWhy, logout, guard } from "./session.js?v=1";
 
 const P = new URLSearchParams(location.search);
 const APP = (P.get("app") || "").slice(0, 60), INLINE = P.get("inline") === "1";
@@ -98,11 +100,18 @@ function draw() {
   fit();
 }
 
+let stopGuard = null, turn = 0;
 onAuthStateChanged(auth, async u => {
+  const my = ++turn;
+  if (stopGuard) { stopGuard(); stopGuard = null; }
+  if (!u) { rows = []; prepare(auth, false).catch(() => {}); }
   if (!APP) return gate("어느 앱인지 알 수 없어요.");
-  if (!u) return gate("관제탑 계정으로 로그인하면 이 앱의 통계를 볼 수 있어요.",
-    `<div style="text-align:center;padding-bottom:18px"><button class="btn primary" id="hsLogin">${ms("login")}관제탑 계정으로 로그인</button></div>`), $("#hsLogin").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(() => gate("로그인하지 못했어요. 잠시 뒤 다시 해 주세요."));
-  if (u.email !== OWNER_EMAIL) return gate("관제탑 권한이 있는 계정만 볼 수 있어요.", `<div style="text-align:center;padding-bottom:18px"><button class="btn" id="hsOut">${ms("logout")}다른 계정으로</button></div>`), $("#hsOut").onclick = () => signOut(auth);
+  if (!u) return gate(takeWhy() || "관제탑 계정으로 로그인하면 이 앱의 통계를 볼 수 있어요.",
+    `<div style="text-align:center;padding-bottom:18px"><button class="btn primary" id="hsLogin">${ms("login")}관제탑 계정으로 로그인</button></div>`), $("#hsLogin").onclick = () => { markLogin(false); signInWithPopup(auth, new GoogleAuthProvider()).catch(() => { clearMarks(); gate("로그인하지 못했어요. 잠시 뒤 다시 해 주세요."); }); };
+  if (u.email !== OWNER_EMAIL) return gate("관제탑 권한이 있는 계정만 볼 수 있어요.", `<div style="text-align:center;padding-bottom:18px"><button class="btn" id="hsOut">${ms("logout")}다른 계정으로</button></div>`), $("#hsOut").onclick = () => logout(auth);
+  const st = await guard(auth, db, u); if (!st) return;
+  if (my !== turn) { st(); return; }
+  stopGuard = st;
   try { await load(); draw(); }
   catch (e) { console.error(e); gate("통계를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요."); }
 });

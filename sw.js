@@ -1,5 +1,6 @@
 /* =========================================================
-   관제탑 서비스 워커  v8  (2026-12-02)
+   관제탑 서비스 워커  v13  (2026-12-23)
+   - v13: app.js?v=13 · style.css?v=13 · session.js · connect.js v8
    - v12: app.js?v=12 · style.css?v=12 · stats-core.js?v=2
    - v11: app.js?v=11 · style.css?v=11 · connect.js v7
    - v10: app.js?v=10 · connect.js v6
@@ -16,8 +17,8 @@
          자료는 Firebase가 실시간으로 가져오므로 보관하지 않음.
    - 파일을 고치면 CACHE 이름의 숫자를 올려 주세요.
    ========================================================= */
-const CACHE = "hc-v12";
-const SHELL = ["./", "index.html", "style.css?v=12", "app.js?v=12", "stats-core.js?v=2", "firebase-config.js", "catalog.js?v=7", "icon.svg", "icon-192.png", "manifest.webmanifest"];
+const CACHE = "hc-v13";
+const SHELL = ["./", "index.html", "style.css?v=13", "app.js?v=13", "session.js?v=1", "stats-core.js?v=2", "firebase-config.js", "catalog.js?v=7", "icon.svg", "icon-192.png", "manifest.webmanifest"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {

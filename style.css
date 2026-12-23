@@ -1,3 +1,4 @@
+/* v13 (2026-12-23): 로그인 화면 '내 기기로 기억하기' 칸(.trust), 설정 서랍 로그인 상태 한 줄(.ses) — 맨 아래 */
 /* v12 (2026-12-04): 홈 신호등판(.sig), 열지도(.hmap), 올린 날 표시(.upm) */
 /* v11 (2026-12-04): 오류 띠(.errband), 긴 흐름 두 겹 막대(.dbars.lt), 주간 보고서 얇은 막대·인쇄 */
 /* v9 (2026-12-03): 새 앱 연결 안내 서랍(.hc-guide) */
@@ -562,3 +563,19 @@ body.hs-embed.inline{background:transparent}
 .upm{color:var(--gold);font-size:10px;margin-right:1px}
 .dbars>div.up small{color:var(--gold);font-weight:700}
 .upnote{line-height:1.6}
+
+/* ---------- v13 로그인 안전 설정 ---------- */
+.trust{position:relative;display:flex;gap:12px;align-items:flex-start;text-align:left;padding:12px 14px;margin:0 0 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--surface)}
+.trust input{position:absolute;opacity:0;width:1px;height:1px}
+.trust .tk{flex:none;width:24px;height:24px;border-radius:7px;border:2px solid var(--text2);display:grid;place-items:center;margin-top:1px}
+.trust .tk .ms{font-size:18px;color:#fff;opacity:0}
+.trust input:checked+.tk{background:#00704A;border-color:#00704A}
+.trust input:checked+.tk .ms{opacity:1}
+.trust input:focus-visible+.tk{outline:3px solid var(--accent);outline-offset:2px}
+.trust .tx b{display:block;font-size:var(--t5)}
+.trust .tx small{display:block;font-size:var(--t6);color:var(--text2);line-height:1.5;word-break:keep-all}
+.ses{display:flex;gap:8px;align-items:center;font-size:var(--t6);margin:0 0 12px}
+.ses .ms{font-size:20px;color:var(--accent)}
+.ses b{margin-right:4px}
+.ses-btns{display:flex;flex-wrap:wrap;gap:8px}
+.ses-btns .btn{white-space:nowrap}

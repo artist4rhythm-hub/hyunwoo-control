@@ -1,5 +1,7 @@
 /* =========================================================
-   관제탑 연결 코드  connect.js  v7  (2026-12-04)
+   관제탑 연결 코드  connect.js  v8  (2026-12-23)
+   - v8: 통계 단추를 '내 기기로 기억하기'를 켠 기기에서만 보임(30일). 잠깐 로그인한 기기에는 다른 앱에 단추가 안 나옴
+         · 열어 둔 앱으로 돌아올 때 다시 확인해서, 그 사이 로그아웃했으면 단추와 통계 창을 바로 없앰
    - v7: 열람 횟수·머문 시간·다시 온 사람
          · 같은 화면을 다시 열면 '다시 열람'을 보냄(30분에 한 번까지) → 사람 수와 열람 수를 따로 봄
          · 처음 온 기기인지 다시 온 기기인지(ret) 함께 보냄 — 기기 안 표시로만 셈, 누구인지는 모름
@@ -145,6 +147,8 @@
   }
   function isOwner(cb) {
     if (location.hostname !== "artist4rhythm-hub.github.io" || !window.indexedDB) return cb(false);
+    var tr = 0; try { tr = Number(localStorage.getItem("hc_trust")) || 0; } catch (e) {}
+    if (!tr || Date.now() - tr > 30 * 86400000) return cb(false); // v8: 기억한 기기가 아니면 단추 없음
     try {
       var rq = indexedDB.open("firebaseLocalStorageDb");
       rq.onupgradeneeded = function () { try { rq.transaction.abort(); } catch (e) {} };
@@ -202,10 +206,15 @@
     document.body.appendChild(b); document.body.appendChild(p);
     // v4: 앱 메뉴 안의 [data-hc-menu] 단추로 열기
     document.documentElement.classList.add("hc-owner");
-    window.hcOpenStats = function () { b.onclick(); };
+    window.hcOpenStats = function () { if (b.isConnected) b.onclick(); };
+    // v8: 돌아왔을 때 로그아웃돼 있으면 단추와 창을 없앰
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState !== "visible" || !b.isConnected) return;
+      isOwner(function (ok) { if (!ok) { b.remove(); p.remove(); document.documentElement.classList.remove("hc-owner"); } });
+    });
     document.addEventListener("click", function (e) {
       var t = e.target && e.target.closest && e.target.closest("[data-hc-menu]");
-      if (t) { e.preventDefault(); b.onclick(); }
+      if (t && b.isConnected) { e.preventDefault(); b.onclick(); }
     });
     try { document.dispatchEvent(new CustomEvent("hc:owner")); } catch (e) {}
   }
